@@ -3,18 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pulse — rPPG heart rate</title>
+<title>rPPG</title>
 <style>
   :root {
-    --bg: #16181c;
-    --surface: #1e2126;
-    --surface-2: #272b31;
-    --border: #32373e;
+    --bg: #14161a;
+    --surface: #1c1f24;
+    --border: #2c3138;
     --text: #e8e6e1;
     --dim: #8a8f98;
     --accent: #e5484d;
     --warn: #ffb224;
-    --radius: 12px;
+    --ok: #46a758;
     --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
@@ -22,243 +21,266 @@
   html, body {
     height: 100%; margin: 0;
     background: var(--bg); color: var(--text);
-    font-family: var(--font);
-    font-size: 14px; line-height: 1.5;
+    font-family: var(--font); font-size: 14px; line-height: 1.5;
     overflow: hidden;
   }
-  button { font: inherit; color: inherit; cursor: pointer; }
+  button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+  .flat { background: var(--surface); border: 1px solid var(--border); }
 
-  /* ── boot / consent ─────────────────────────── */
+  /* ── boot sequence ───────────────────────── */
   #boot {
     position: fixed; inset: 0; z-index: 100;
     display: grid; place-items: center;
-    background: radial-gradient(ellipse at top, #1e2126, #101215);
+    background: var(--bg);
     transition: opacity .3s ease, visibility .3s;
   }
   #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-  .boot-card {
-    width: min(420px, 90vw);
-    padding: 32px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    box-shadow: 0 24px 64px rgba(0,0,0,.5);
+  .boot-panel {
+    width: min(520px, 92vw);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 28px;
   }
-  .boot-mark { color: var(--accent); font-size: 24px; line-height: 1; }
-  .boot-card h1 { margin: 10px 0 6px; font-size: 20px; font-weight: 600; }
-  .boot-card p { margin: 0; color: var(--dim); font-size: 13px; }
-  .boot-checks { list-style: none; padding: 0; margin: 18px 0; }
-  .boot-checks li { font-size: 13px; color: var(--dim); padding: 5px 0; }
-  .boot-checks li::before { content: "→ "; color: var(--accent); }
-  .btn-primary {
-    display: block; width: 100%; padding: 12px;
-    background: var(--accent); color: #fff;
-    border: none; border-radius: 8px;
-    font-weight: 600; font-size: 14px;
-    transition: background .15s;
+  .boot-panel h1 {
+    margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: .02em;
+    text-transform: uppercase; color: var(--dim);
   }
-  .btn-primary:hover { background: #d13b40; }
-  .btn-primary:disabled { background: var(--surface-2); color: var(--dim); cursor: default; }
-  .btn-ghost {
-    display: block; width: 100%; margin-top: 8px; padding: 10px;
-    background: none; color: var(--dim);
-    border: 1px solid var(--border); border-radius: 8px;
+  .ecg {
+    display: block; width: 100%; height: 90px;
+    margin: 16px 0 20px;
+    background: var(--bg); border: 1px solid var(--border);
+  }
+  .ecg path {
+    fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 1000; stroke-dashoffset: 1000;
+    animation: ecg-draw 2s linear infinite;
+  }
+  @keyframes ecg-draw {
+    0% { stroke-dashoffset: 1000; }
+    100% { stroke-dashoffset: 0; }
+  }
+  .checks { list-style: none; padding: 0; margin: 0 0 20px; }
+  .checks li {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
     font-size: 13px;
-    transition: border-color .15s, color .15s;
   }
-  .btn-ghost:hover { border-color: var(--dim); color: var(--text); }
-
-  /* ── guide modal ────────────────────────────── */
-  #guide {
-    position: fixed; inset: 0; z-index: 90;
+  .checks li:last-child { border-bottom: none; }
+  .checks .mark {
+    width: 18px; height: 18px; flex: 0 0 18px;
     display: grid; place-items: center;
-    background: rgba(10,11,13,.85);
-    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+    border: 1px solid var(--border);
+    font-size: 11px; font-family: var(--mono);
+    color: var(--dim);
   }
-  #guide.on { opacity: 1; visibility: visible; }
-  .guide-card {
-    width: min(480px, 92vw); padding: 28px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-  }
-  .guide-card h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
-  .guide-card ol { margin: 14px 0 22px; padding-left: 20px; color: var(--dim); font-size: 13px; }
-  .guide-card li { padding: 5px 0; }
-  .guide-card li b { color: var(--text); font-weight: 500; }
+  .checks li.pending .mark { }
+  .checks li.active .mark { border-color: var(--accent); color: var(--accent); }
+  .checks li.active .label { color: var(--text); }
+  .checks li.active .mark::after { content: "…"; }
+  .checks li.ok .mark { border-color: var(--ok); color: var(--ok); }
+  .checks li.ok .mark::after { content: "✓"; }
+  .checks li.bad .mark { border-color: var(--accent); color: var(--accent); }
+  .checks li.bad .mark::after { content: "✕"; }
+  .checks li.ok .label, .checks li.bad .label { color: var(--text); }
+  .checks .label { color: var(--dim); flex: 1; }
+  .checks .value { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .checks li.ok .value { color: var(--ok); }
+  .checks li.bad .value { color: var(--accent); }
 
-  /* ── app shell ──────────────────────────────── */
+  .rating {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0 0; margin-top: 4px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .rating .lbl { color: var(--dim); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .rating .grade { font-family: var(--mono); font-size: 16px; font-weight: 600; letter-spacing: .1em; }
+  .rating .grade.ok { color: var(--ok); }
+  .rating .grade.warn { color: var(--warn); }
+  .rating .grade.bad { color: var(--accent); }
+
+  .boot-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .boot-actions button {
+    padding: 11px 16px; font-size: 13px; font-weight: 500;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border);
+    transition: background .12s, border-color .12s;
+  }
+  .boot-actions button:hover:not(:disabled) { background: var(--bg); border-color: var(--dim); }
+  .boot-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; }
+  .boot-actions button.primary:hover:not(:disabled) { background: #cf4045; border-color: #cf4045; }
+  .boot-actions button:disabled { opacity: .35; cursor: default; }
+
+  .recs {
+    margin-top: 4px; padding: 12px 14px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-size: 12px; color: var(--dim);
+  }
+  .recs strong { color: var(--warn); font-weight: 600; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .recs ul { margin: 0; padding-left: 16px; }
+  .recs li { padding: 2px 0; }
+
+  /* ── app ──────────────────────────────────── */
   #app {
     position: fixed; inset: 0;
-    display: grid; grid-template-rows: 48px 1fr 56px;
+    display: grid; grid-template-rows: 40px 1fr 48px;
     opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
   }
   #app.on { opacity: 1; visibility: visible; }
   header {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 20px;
+    padding: 0 16px;
     border-bottom: 1px solid var(--border);
+    font-size: 12px;
   }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -.01em; }
-  .brand i { color: var(--accent); font-style: normal; }
-  .status {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 12px; color: var(--dim);
-  }
-  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
-  .status.live .status-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(229,72,77,.15); }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+  .status.live .status-dot { background: var(--accent); }
   .status.live { color: var(--text); }
+  header .meta { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 
   main {
-    display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-    gap: 24px; padding: 24px; min-height: 0; overflow: hidden;
+    display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: 16px; padding: 16px; min-height: 0; overflow: hidden;
   }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
 
-  /* camera column */
-  .cam-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .cam-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
   .cam-wrap {
     position: relative; flex: 1; min-height: 0;
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); overflow: hidden;
+    overflow: hidden;
     display: grid; place-items: center;
   }
-  #face { max-width: 100%; max-height: 100%; display: block; }
+  #face { display: block; }
   #flash {
-    position: absolute; inset: 0; pointer-events: none; opacity: 0;
-    background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(229,72,77,.55), rgba(229,72,77,0) 70%);
+    position: absolute; pointer-events: none; opacity: 0;
+    background: rgba(229,72,77,.5);
+    mix-blend-mode: screen;
   }
   .cam-empty {
     position: absolute; inset: 0; display: grid; place-items: center;
-    color: var(--dim); font-size: 12px; letter-spacing: .04em;
-    background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 10px, #212429 10px, #212429 20px);
+    color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    background: var(--surface);
   }
-  .cam-empty span { background: var(--surface); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); }
-
-  .warns { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+  .warns { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
   .pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; font-size: 12px;
-    background: rgba(255,178,36,.08); color: var(--warn);
-    border: 1px solid rgba(255,178,36,.3); border-radius: 99px;
+    padding: 3px 9px; font-size: 11px;
+    background: var(--surface); color: var(--warn);
+    border: 1px solid var(--warn);
+    font-family: var(--mono);
   }
-  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
-  /* readings column */
-  .read-col { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+  .read-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .hero {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 24px;
+    padding: 20px;
   }
   .hero-label {
     font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
-    color: var(--dim); margin-bottom: 6px;
+    color: var(--dim); margin-bottom: 4px;
   }
-  .bpm-row { display: flex; align-items: baseline; gap: 12px; }
+  .bpm-row { display: flex; align-items: baseline; gap: 10px; }
   #bpm {
-    font-size: clamp(64px, 10vw, 112px); font-weight: 500;
-    line-height: .95; letter-spacing: -.03em;
+    font-size: clamp(64px, 10vw, 108px); font-weight: 500;
+    line-height: .9; letter-spacing: -.03em;
     font-variant-numeric: tabular-nums;
-    color: var(--text); transition: color .4s;
+    color: var(--text); transition: color .3s;
   }
-  #bpm.beat { animation: beat .25s ease-out; }
+  #bpm.beat { animation: beat .22s ease-out; }
   .hero.low #bpm { color: var(--dim); }
-  #pm { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #pm { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; font-family: var(--mono); }
   .quality {
-    margin-top: 14px; height: 2px; width: 100%;
-    background: var(--surface-2); border-radius: 1px; overflow: hidden;
+    margin-top: 12px; height: 2px; width: 100%;
+    background: var(--border); overflow: hidden;
   }
   #qbar { height: 100%; width: 0; background: var(--accent); transition: width .5s, background .3s; }
-
   .hrv-row {
     display: flex; align-items: baseline; gap: 8px;
-    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
   }
   .hrv-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
-  #rmssd { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .hrv-row .unit { font-size: 12px; color: var(--dim); }
+  #rmssd { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .hrv-row .unit { font-size: 12px; color: var(--dim); font-family: var(--mono); }
   .hrv-row.low #rmssd { color: var(--dim); }
 
   .tl-wrap {
     flex: 1; min-height: 120px;
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 12px;
-    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 6px;
   }
   .tl-label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
   #tl { flex: 1; width: 100%; min-height: 0; display: block; }
 
-  /* action bar */
   footer {
-    display: flex; align-items: center; gap: 10px;
-    padding: 0 20px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 16px; border-top: 1px solid var(--border);
   }
   .act {
-    padding: 8px 16px; font-size: 13px; font-weight: 500;
+    padding: 7px 14px; font-size: 12px; font-weight: 500;
     background: var(--surface); color: var(--text);
-    border: 1px solid var(--border); border-radius: 8px;
-    transition: background .15s, border-color .15s;
+    border: 1px solid var(--border);
+    transition: background .12s, border-color .12s;
   }
-  .act:hover { background: var(--surface-2); border-color: var(--dim); }
+  .act:hover:not(:disabled) { background: var(--bg); border-color: var(--dim); }
   .act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .act.primary:hover { background: #d13b40; }
-  .act:disabled { opacity: .4; cursor: default; }
+  .act.primary:hover:not(:disabled) { background: #cf4045; border-color: #cf4045; }
+  .act:disabled { opacity: .35; cursor: default; }
   footer .spacer { flex: 1; }
-  footer .credit { font-size: 12px; color: var(--dim); }
+  footer .credit { font-size: 11px; color: var(--dim); font-family: var(--mono); }
 
   video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 
-  @keyframes beat { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
-  @media (prefers-reduced-motion: reduce) { #bpm.beat { animation: none; } }
+  @keyframes beat { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #bpm.beat { animation: none; } .ecg path { animation: none; stroke-dashoffset: 0; } }
 </style>
 </head>
 <body>
 
-<!-- boot / consent -->
+<!-- boot: heartbeat progress through real checks -->
 <div id="boot">
-  <div class="boot-card">
-    <div class="boot-mark">♥</div>
-    <h1>Pulse</h1>
-    <p>Read your heart rate from tiny colour changes in your face. The camera feed never leaves this device.</p>
-    <ul class="boot-checks">
-      <li>Light your face from the front</li>
-      <li>Sit about 40&nbsp;cm from the camera</li>
-      <li>Stay still for at least 20 seconds</li>
+  <div class="boot-panel">
+    <h1>Startup</h1>
+    <svg class="ecg" viewBox="0 0 480 90" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,45 L90,45 L100,45 L108,20 L116,70 L124,10 L132,80 L140,45 L160,45 L240,45 L250,45 L258,30 L266,60 L274,20 L282,70 L290,45 L310,45 L390,45 L400,45 L408,25 L416,65 L424,15 L432,75 L440,45 L480,45" />
+    </svg>
+    <ul class="checks" id="checks">
+      <li data-k="compat"><span class="mark"></span><span class="label">Device compatibility</span><span class="value"></span></li>
+      <li data-k="camera"><span class="mark"></span><span class="label">Camera access</span><span class="value"></span></li>
+      <li data-k="face"><span class="mark"></span><span class="label">Face detected</span><span class="value"></span></li>
+      <li data-k="quality"><span class="mark"></span><span class="label">Signal conditions</span><span class="value"></span></li>
     </ul>
-    <button id="boot-start" class="btn-primary">Enable camera</button>
-    <button id="boot-guide" class="btn-ghost">How it works</button>
-  </div>
-</div>
-
-<!-- guide modal -->
-<div id="guide">
-  <div class="guide-card">
-    <h2>How it works</h2>
-    <ol>
-      <li><b>Light.</b> The camera watches three small patches — forehead and each cheek.</li>
-      <li><b>Colour.</b> Blood pulses change the green channel by about 1%. That's the signal.</li>
-      <li><b>Math.</b> A band-pass filter and FFT turn that wobble into a heart rate.</li>
-      <li><b>Quality.</b> If movement or bad light ruins the signal, the number greys out.</li>
-    </ol>
-    <button id="guide-close" class="btn-primary">Got it</button>
+    <div class="rating" id="rating" hidden>
+      <span class="lbl">Rating</span>
+      <span class="grade" id="grade">—</span>
+    </div>
+    <div class="recs" id="recs" hidden>
+      <strong>Fix these first</strong>
+      <ul id="rec-list"></ul>
+    </div>
+    <div class="boot-actions">
+      <button class="primary" id="boot-go" disabled>Start measuring</button>
+      <button id="boot-retry" hidden>Retry</button>
+    </div>
   </div>
 </div>
 
 <!-- app -->
 <div id="app">
   <header>
-    <div class="brand"><i>♥</i> Pulse</div>
     <div class="status" id="status"><span class="status-dot"></span><span id="status-text">idle</span></div>
+    <div class="meta" id="meta"></div>
   </header>
-
   <main>
     <div class="cam-col">
       <div class="cam-wrap">
         <canvas id="face" width="480" height="560"></canvas>
         <div id="flash"></div>
-        <div class="cam-empty" id="cam-empty"><span>camera off</span></div>
+        <div class="cam-empty" id="cam-empty">camera off</div>
       </div>
       <div class="warns" id="warn"></div>
     </div>
-
     <div class="read-col">
       <div class="hero low" id="hero">
         <div class="hero-label">Heart rate</div>
@@ -273,16 +295,14 @@
           <span class="unit">ms</span>
         </div>
       </div>
-
       <div class="tl-wrap">
         <div class="tl-label">Beats — last 20 s</div>
         <canvas id="tl"></canvas>
       </div>
     </div>
   </main>
-
   <footer>
-    <button class="act primary" id="btn-start">Start</button>
+    <button class="act primary" id="btn-start" disabled>Start</button>
     <button class="act" id="btn-stop" disabled>Stop</button>
     <button class="act" id="btn-export" disabled>Export CSV</button>
     <div class="spacer"></div>
@@ -298,14 +318,12 @@
 const $ = id => document.getElementById(id);
 
 if (matchMedia('(pointer: coarse)').matches || innerWidth < 720) {
-  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#8a8f98;font:14px system-ui">This demo needs a desktop browser with a webcam.</div>';
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#8a8f98;font:13px system-ui;text-align:center;padding:24px">This demo needs a desktop browser with a webcam.</div>';
   return;
 }
 
 /* ═══════════════════════════════════════════════
-   SIGNAL ENGINE — unchanged from the original.
-   This is the actual rPPG maths. Do not edit
-   unless you understand POS + FFT + beat alignment.
+   SIGNAL ENGINE — unchanged
    ═══════════════════════════════════════════════ */
 const MIN_Q = 0.35;
 
@@ -442,7 +460,6 @@ class Engine {
   }
 }
 
-/* ── HRV ─────────────────────────────────────── */
 const HRV_WIN = 60, HRV_DEBIAS = true, RHO_MIN = 0.75, HRV_FLOOR_MAX = 45;
 const parab = (p, i) => { const d = p[i - 1] - 2 * p[i] + p[i + 1]; return d < 0 ? 0.5 * (p[i - 1] - p[i + 1]) / d : 0; };
 
@@ -524,7 +541,6 @@ function computeHRV(beats, tNow) {
   return { rmssd, raw, floor, sdnn, n: good.length, frac: Math.min(1, cover), hr: 60 / mean };
 }
 
-/* ── sound: beat tick + warning only ─────────── */
 const Snd = (() => {
   let ctx = null;
   const ensure = () => {
@@ -540,18 +556,247 @@ const Snd = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.03);
   }
-  return { beat: () => tone(82, 0.15, 0.13, 46), warn: () => tone(520, 0.12, 0.035) };
+  return { beat: () => tone(82, 0.15, 0.13, 46), warn: () => tone(520, 0.12, 0.035), ok: () => tone(660, 0.2, 0.05), bad: () => tone(180, 0.25, 0.05, 90) };
 })();
 
 /* ═══════════════════════════════════════════════
-   UI LOGIC
+   BOOT SEQUENCE
+   Runs real checks in order. Each check updates
+   its row. If a check fails, later ones are skipped
+   and the recommendations panel appears.
+   ═══════════════════════════════════════════════ */
+const boot = {
+  rows: {},
+  ratings: {},
+  active: null,
+  done: false,
+};
+document.querySelectorAll('#checks li').forEach(li => { boot.rows[li.dataset.k] = li; });
+
+function setRow(k, state, value) {
+  const li = boot.rows[k]; if (!li) return;
+  li.className = state;
+  li.querySelector('.value').textContent = value || '';
+}
+function resetRows() {
+  for (const k in boot.rows) { boot.rows[k].className = ''; boot.rows[k].querySelector('.value').textContent = ''; }
+  $('rating').hidden = true;
+  $('recs').hidden = true;
+  $('grade').className = 'grade';
+  $('grade').textContent = '—';
+  $('boot-go').disabled = true;
+  $('boot-retry').hidden = true;
+  $('boot-go').textContent = 'Start measuring';
+  boot.done = false;
+}
+function showRecs(list) {
+  $('rec-list').innerHTML = list.map(t => `<li>${t}</li>`).join('');
+  $('recs').hidden = list.length === 0;
+}
+function failAt(k, value, recs) {
+  setRow(k, 'bad', value);
+  showRecs(recs);
+  $('boot-go').disabled = true;
+  $('boot-retry').hidden = false;
+  Snd.bad();
+  boot.done = true;
+}
+function gradeFromChecks() {
+  // three signals: fps, resolution, lighting
+  const g = boot.ratings;
+  const bad = Object.values(g).filter(v => v === 'bad').length;
+  const ok = Object.values(g).filter(v => v === 'ok').length;
+  let grade = 'GOOD';
+  if (bad > 0) grade = 'BAD';
+  else if (ok > 0) grade = 'OK';
+  $('rating').hidden = false;
+  const el = $('grade');
+  el.textContent = grade;
+  el.className = 'grade ' + (grade === 'GOOD' ? 'ok' : grade === 'OK' ? 'warn' : 'bad');
+  return grade;
+}
+function rateFromValue(v, okMin, goodMin) {
+  if (v >= goodMin) return 'good';
+  if (v >= okMin) return 'ok';
+  return 'bad';
+}
+
+async function runBoot() {
+  resetRows();
+  boot.ratings = {};
+
+  // ── 1. compatibility ─────────────────────────
+  setRow('compat', 'active');
+  await sleep(180);
+  const compat = !!navigator.mediaDevices?.getUserMedia;
+  if (!compat) {
+    failAt('compat', 'unsupported', [
+      'This browser does not support camera access.',
+      'Use a recent version of Chrome, Edge, or Firefox on a desktop.',
+    ]);
+    return;
+  }
+  setRow('compat', 'ok', 'passed');
+
+  // ── 2. camera permission + stream ────────────
+  setRow('camera', 'active');
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      audio: false,
+    });
+    setRow('camera', 'ok', 'granted');
+  } catch (e) {
+    failAt('camera', 'denied', [
+      'The browser blocked camera access.',
+      'Click the camera icon in the address bar and choose "Allow".',
+      'Reload the page once permission is granted.',
+    ]);
+    return;
+  }
+
+  // hand the stream to the real video element so the app can use it
+  const video = $('video');
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) { /* autoplay policy; user already clicked */ }
+
+  // ── 3. face detection ────────────────────────
+  setRow('face', 'active', 'waiting for detector');
+  const detector = await loadDetectorOnce();
+  if (!detector) {
+    // still acceptable — we fall back to a centre box
+    setRow('face', 'ok', 'fallback (centre box)');
+  } else {
+    const found = await waitForFace(detector, 8000);
+    if (!found) {
+      failAt('face', 'not found', [
+        'No face was detected in the camera view.',
+        'Move so your face fills most of the frame.',
+        'Remove anything covering your face.',
+        'Light your face from the front — a window or a lamp works.',
+      ]);
+      stopStream(stream);
+      return;
+    }
+    setRow('face', 'ok', 'found');
+  }
+
+  // ── 4. quality: fps, resolution, lighting ────
+  setRow('quality', 'active', 'sampling…');
+  const stats = await sampleStreamQuality(stream);
+  const fpsRating = rateFromValue(stats.fps, 24, 28);
+  const resRating = rateFromValue(Math.min(stats.width, stats.height), 480, 640);
+  const lumRating = rateFromValue(stats.lum, 55, 85);
+
+  boot.ratings = { fps: fpsRating, resolution: resRating, lighting: lumRating };
+  const worst = [fpsRating, resRating, lumRating].reduce((a, b) => rank(b) < rank(a) ? b : a, 'good');
+  setRow('quality', worst === 'good' ? 'ok' : worst === 'ok' ? 'ok' : 'bad',
+    `${Math.round(stats.fps)} fps · ${stats.width}×${stats.height} · ${Math.round(stats.lum)} lx`);
+
+  const grade = gradeFromChecks();
+  const recs = [];
+  if (lumRating === 'bad') recs.push('Increase light — face a window or lamp, not a screen.');
+  if (fpsRating === 'bad') recs.push('Close other tabs and apps using the camera to free up frames.');
+  if (resRating === 'bad') recs.push('Use a camera that delivers at least 480p.');
+
+  if (grade === 'BAD') {
+    failAt('quality', 'rating: bad', recs);
+    stopStream(stream);
+    return;
+  }
+
+  // all good (OK or GOOD)
+  $('boot-go').disabled = false;
+  $('boot-go').textContent = grade === 'GOOD' ? 'Start measuring' : 'Start anyway (OK)';
+  showRecs(recs);
+  $('boot-retry').hidden = true;
+  boot.done = true;
+  boot.stream = stream;
+  boot.detector = detector;
+  if (recs.length) Snd.warn(); else Snd.ok();
+}
+const rank = r => r === 'good' ? 2 : r === 'ok' ? 1 : 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function sampleStreamQuality(stream) {
+  const track = stream.getVideoTracks()[0];
+  const st = track.getSettings ? track.getSettings() : {};
+  const width = st.width || 640, height = st.height || 480;
+  // fps: measure real frame delivery over ~1 s
+  const video = $('video');
+  let frames = 0;
+  const start = performance.now();
+  await new Promise(resolve => {
+    const tick = () => { frames++; if (performance.now() - start < 1000) requestAnimationFrame(tick); else resolve(); };
+    requestAnimationFrame(tick);
+  });
+  const fps = frames / ((performance.now() - start) / 1000);
+  // lighting: mean luminance of a downscaled frame
+  const tmp = document.createElement('canvas'); tmp.width = 32; tmp.height = 24;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  tctx.drawImage(video, 0, 0, 32, 24);
+  const d = tctx.getImageData(0, 0, 32, 24).data;
+  let lum = 0; for (let i = 0; i < d.length; i += 4) lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  lum /= (d.length / 4);
+  return { width, height, fps, lum };
+}
+
+let detOnce = null;
+async function loadDetectorOnce() {
+  if (detOnce !== null) return detOnce;
+  detOnce = (async () => {
+    try {
+      const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const m = await import(`${base}/vision_bundle.mjs`);
+      const fs = await m.FilesetResolver.forVisionTasks(`${base}/wasm`);
+      return await m.FaceDetector.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite' },
+        runningMode: 'VIDEO',
+      });
+    } catch (e) { return null; }
+  })();
+  return detOnce;
+}
+async function waitForFace(detector, timeoutMs) {
+  const video = $('video');
+  const t0 = performance.now();
+  const tmp = document.createElement('canvas'); tmp.width = 320; tmp.height = 240;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  while (performance.now() - t0 < timeoutMs) {
+    tctx.drawImage(video, 0, 0, 320, 240);
+    try {
+      const dets = detector.detectForVideo(tmp, performance.now()).detections;
+      if (dets.length > 0) return true;
+    } catch (e) { /* ignore transient errors */ }
+    await sleep(200);
+  }
+  return false;
+}
+function stopStream(stream) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+}
+
+$('boot-retry').onclick = () => runBoot();
+$('boot-go').onclick = () => {
+  if (!boot.done || !boot.stream) return;
+  $('boot').classList.add('gone');
+  $('app').classList.add('on');
+  $('cam-empty').style.display = 'none';
+  layoutFace();
+  setStatus('live', true);
+  startApp(boot.stream, boot.detector);
+};
+
+/* ═══════════════════════════════════════════════
+   APP — same measurement pipeline as before
    ═══════════════════════════════════════════════ */
 const video = $('video'), work = document.createElement('canvas');
 const wctx = work.getContext('2d', { willReadFrequently: true });
 const tiny = document.createElement('canvas'), tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));
 const engine = new Engine();
 
-let stream = null, track = null, running = false, gen = 0, detector = null, loadingDet = null;
+let running = false, gen = 0, detector = null;
 let lastDet = 0, detEvery = 500, target = null, cur = null, noFaceSince = null, lostReset = false;
 let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = null, flagUntil = 0, mv = [];
 let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
@@ -561,57 +806,62 @@ const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
 const TL_WIN = 20;
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
-/* boot + guide */
-$('boot-start').onclick = () => startSession();
-$('boot-guide').onclick = () => $('guide').classList.add('on');
-$('guide-close').onclick = () => $('guide').classList.remove('on');
-$('btn-start').onclick = () => startSession();
-$('btn-stop').onclick = () => stopSession();
-$('btn-export').onclick = () => {
-  const all = [];
-  for (const r of rows) all.push({ type: 'reading', ...r });
-  for (const r of rawRows) all.push({ type: 'raw', ...r });
-  if (all.length) download('pulse-data.csv', all);
-};
-
 function setStatus(text, live) {
   $('status-text').textContent = text;
   $('status').classList.toggle('live', !!live);
 }
-function startSession() {
-  $('boot').classList.add('gone');
-  $('app').classList.add('on');
-  setStatus('starting…', false);
-  layoutFace();
-  startCamera();
+function startApp(stream, det) {
+  detector = det;
+  work.width = 480; work.height = Math.round(480 * video.videoHeight / video.videoWidth);
+  const g = ++gen;
+  if (stream.getVideoTracks()[0]) setTimeout(() => { if (gen === g) lockCamera(stream.getVideoTracks()[0]); }, 2000);
+  running = true;
   $('btn-start').disabled = true;
   $('btn-stop').disabled = false;
   $('btn-export').disabled = false;
+  schedule(g);
 }
-function stopSession() {
+$('btn-start').onclick = () => { if (!running) runBoot(); };
+$('btn-stop').onclick = () => {
   running = false; gen++;
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
   setStatus('stopped', false);
   $('btn-start').disabled = false;
   $('btn-stop').disabled = true;
   $('cam-empty').style.display = 'grid';
-}
+  $('boot').classList.remove('gone');
+  resetRows();
+};
+$('btn-export').onclick = () => {
+  const all = [];
+  for (const r of rows) all.push({ type: 'reading', ...r });
+  for (const r of rawRows) all.push({ type: 'raw', ...r });
+  if (all.length) download('rppg-data.csv', all);
+};
 
-async function loadDetector() {
-  if (detector || loadingDet) return loadingDet;
-  loadingDet = (async () => {
-    try {
-      const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-      const m = await import(`${base}/vision_bundle.mjs`);
-      const fs = await m.FilesetResolver.forVisionTasks(`${base}/wasm`);
-      detector = await m.FaceDetector.createFromOptions(fs, {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite' },
-        runningMode: 'VIDEO'
-      });
-    } catch (e) { detector = null; console.warn('Face detector unavailable', e); }
-  })();
-  return loadingDet;
+async function lockCamera(tr) {
+  try {
+    const caps = tr.getCapabilities ? tr.getCapabilities() : {}, st = tr.getSettings ? tr.getSettings() : {}, adv = {};
+    if (caps.exposureMode && caps.exposureMode.includes('manual')) {
+      adv.exposureMode = 'manual'; if (st.exposureTime) adv.exposureTime = st.exposureTime; if (st.iso) adv.iso = st.iso;
+    }
+    if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual')) {
+      adv.whiteBalanceMode = 'manual'; if (st.colorTemperature) adv.colorTemperature = st.colorTemperature;
+    }
+    if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] });
+  } catch (e) {}
 }
+function schedule(g) {
+  if (!running || g !== gen) return;
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => { schedule(g); if (g === gen) onFrame(now, meta); });
+  else requestAnimationFrame(now => { schedule(g); if (g === gen) onFrame(now, {}); });
+}
+function setHidden(v) {
+  if (v === hrHidden) return; hrHidden = v;
+  if (v) { $('qbar').style.width = '0px'; beat.on = false; wasOk = false; curOk = false; }
+}
+function resetSignal() { engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0; }
+
 function updateBox(now, ts, W, H) {
   if (detector && now - lastDet > detEvery) {
     lastDet = now;
@@ -661,48 +911,6 @@ function sampleRoi(x, y, w, h) {
   if (!c) return [s / n, s / n, s / n];
   return [r / c, g / c, b / c];
 }
-async function lockCamera(tr) {
-  try {
-    const caps = tr.getCapabilities ? tr.getCapabilities() : {}, st = tr.getSettings ? tr.getSettings() : {}, adv = {};
-    if (caps.exposureMode && caps.exposureMode.includes('manual')) {
-      adv.exposureMode = 'manual'; if (st.exposureTime) adv.exposureTime = st.exposureTime; if (st.iso) adv.iso = st.iso;
-    }
-    if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual')) {
-      adv.whiteBalanceMode = 'manual'; if (st.colorTemperature) adv.colorTemperature = st.colorTemperature;
-    }
-    if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] });
-  } catch (e) {}
-}
-async function startCamera() {
-  if (running) return;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }, audio: false });
-  } catch (e) {
-    setStatus('camera blocked', false);
-    $('boot').classList.remove('gone');
-    $('btn-start').disabled = false;
-    return;
-  }
-  video.srcObject = stream; await video.play();
-  work.width = 480; work.height = Math.round(480 * video.videoHeight / video.videoWidth);
-  track = stream.getVideoTracks()[0];
-  const g = ++gen; setTimeout(() => { if (gen === g && track) lockCamera(track); }, 2500);
-  loadDetector();
-  running = true;
-  $('cam-empty').style.display = 'none';
-  setStatus('live', true);
-  schedule(g);
-}
-function schedule(g) {
-  if (!running || g !== gen) return;
-  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => { schedule(g); if (g === gen) onFrame(now, meta); });
-  else requestAnimationFrame(now => { schedule(g); if (g === gen) onFrame(now, {}); });
-}
-function setHidden(v) {
-  if (v === hrHidden) return; hrHidden = v;
-  if (v) { $('qbar').style.width = '0px'; beat.on = false; wasOk = false; curOk = false; }
-}
-function resetSignal() { engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0; }
 
 function onFrame(now, meta) {
   if (useCap === null) useCap = typeof meta.captureTime === 'number';
@@ -789,10 +997,9 @@ function planFromBeats(bpm) {
   beat.per = per * 1000; beat.at = performance.now() + (last + k * per - tr) * 1000; beat.on = true;
 }
 
-/* ── drawing ─────────────────────────────────── */
 function drawPreview(rois) {
   const c = $('face'), x = c.getContext('2d'), CW = c.width, CH = c.height, vw = video.videoWidth, vh = video.videoHeight;
-  x.save(); x.fillStyle = '#1e2126'; x.fillRect(0, 0, CW, CH); x.translate(CW, 0); x.scale(-1, 1);
+  x.save(); x.fillStyle = '#1c1f24'; x.fillRect(0, 0, CW, CH); x.translate(CW, 0); x.scale(-1, 1);
   if (!rois) {
     const s = Math.max(CW / vw, CH / vh); x.globalAlpha = 0.2;
     x.drawImage(video, (vw - CW / s) / 2, (vh - CH / s) / 2, CW / s, CH / s, 0, 0, CW, CH); x.restore(); return;
@@ -859,7 +1066,7 @@ function drawTimeline(nowMs) {
   }
 }
 function flashLevel(nowMs) { const f = Math.max(0, 1 - (nowMs - flashAt) / 600); return f * f; }
-function flashFace(nowMs) { $('flash').style.opacity = cur && curOk ? (0.6 * flashLevel(nowMs)).toFixed(3) : '0'; }
+function flashFace(nowMs) { $('flash').style.opacity = cur && curOk ? (0.55 * flashLevel(nowMs)).toFixed(3) : '0'; }
 
 function updateWarns(ts) {
   const w = [];
@@ -886,7 +1093,6 @@ function loop(nowMs) {
 }
 requestAnimationFrame(loop);
 
-/* CSV helper */
 function toCsv(list) {
   const cols = Array.from(new Set(list.flatMap(Object.keys)));
   return cols.join(',') + '\n' + list.map(r => cols.map(c => r[c] ?? '').join(',')).join('\n');
@@ -896,6 +1102,1119 @@ function download(name, list) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(list)], { type: 'text/csv' }));
   a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+/* kick off the boot sequence when the page loads */
+runBoot();
+})();
+</script>
+</body>
+</html><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rPPG</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --surface: #1c1f24;
+    --border: #2c3138;
+    --text: #e8e6e1;
+    --dim: #8a8f98;
+    --accent: #e5484d;
+    --warn: #ffb224;
+    --ok: #46a758;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%; margin: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 14px; line-height: 1.5;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+  .flat { background: var(--surface); border: 1px solid var(--border); }
+
+  /* ── boot sequence ───────────────────────── */
+  #boot {
+    position: fixed; inset: 0; z-index: 100;
+    display: grid; place-items: center;
+    background: var(--bg);
+    transition: opacity .3s ease, visibility .3s;
+  }
+  #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+  .boot-panel {
+    width: min(520px, 92vw);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 28px;
+  }
+  .boot-panel h1 {
+    margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: .02em;
+    text-transform: uppercase; color: var(--dim);
+  }
+  .ecg {
+    display: block; width: 100%; height: 90px;
+    margin: 16px 0 20px;
+    background: var(--bg); border: 1px solid var(--border);
+  }
+  .ecg path {
+    fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 1000; stroke-dashoffset: 1000;
+    animation: ecg-draw 2s linear infinite;
+  }
+  @keyframes ecg-draw {
+    0% { stroke-dashoffset: 1000; }
+    100% { stroke-dashoffset: 0; }
+  }
+  .checks { list-style: none; padding: 0; margin: 0 0 20px; }
+  .checks li {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .checks li:last-child { border-bottom: none; }
+  .checks .mark {
+    width: 18px; height: 18px; flex: 0 0 18px;
+    display: grid; place-items: center;
+    border: 1px solid var(--border);
+    font-size: 11px; font-family: var(--mono);
+    color: var(--dim);
+  }
+  .checks li.pending .mark { }
+  .checks li.active .mark { border-color: var(--accent); color: var(--accent); }
+  .checks li.active .label { color: var(--text); }
+  .checks li.active .mark::after { content: "…"; }
+  .checks li.ok .mark { border-color: var(--ok); color: var(--ok); }
+  .checks li.ok .mark::after { content: "✓"; }
+  .checks li.bad .mark { border-color: var(--accent); color: var(--accent); }
+  .checks li.bad .mark::after { content: "✕"; }
+  .checks li.ok .label, .checks li.bad .label { color: var(--text); }
+  .checks .label { color: var(--dim); flex: 1; }
+  .checks .value { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .checks li.ok .value { color: var(--ok); }
+  .checks li.bad .value { color: var(--accent); }
+
+  .rating {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0 0; margin-top: 4px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .rating .lbl { color: var(--dim); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .rating .grade { font-family: var(--mono); font-size: 16px; font-weight: 600; letter-spacing: .1em; }
+  .rating .grade.ok { color: var(--ok); }
+  .rating .grade.warn { color: var(--warn); }
+  .rating .grade.bad { color: var(--accent); }
+
+  .boot-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .boot-actions button {
+    padding: 11px 16px; font-size: 13px; font-weight: 500;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border);
+    transition: background .12s, border-color .12s;
+  }
+  .boot-actions button:hover:not(:disabled) { background: var(--bg); border-color: var(--dim); }
+  .boot-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; }
+  .boot-actions button.primary:hover:not(:disabled) { background: #cf4045; border-color: #cf4045; }
+  .boot-actions button:disabled { opacity: .35; cursor: default; }
+
+  .recs {
+    margin-top: 4px; padding: 12px 14px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-size: 12px; color: var(--dim);
+  }
+  .recs strong { color: var(--warn); font-weight: 600; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .recs ul { margin: 0; padding-left: 16px; }
+  .recs li { padding: 2px 0; }
+
+  /* ── app ──────────────────────────────────── */
+  #app {
+    position: fixed; inset: 0;
+    display: grid; grid-template-rows: 40px 1fr 48px;
+    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+  }
+  #app.on { opacity: 1; visibility: visible; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+  .status.live .status-dot { background: var(--accent); }
+  .status.live { color: var(--text); }
+  header .meta { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+
+  main {
+    display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: 16px; padding: 16px; min-height: 0; overflow: hidden;
+  }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+
+  .cam-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .cam-wrap {
+    position: relative; flex: 1; min-height: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    overflow: hidden;
+    display: grid; place-items: center;
+  }
+  #face { display: block; }
+  #flash {
+    position: absolute; pointer-events: none; opacity: 0;
+    background: rgba(229,72,77,.5);
+    mix-blend-mode: screen;
+  }
+  .cam-empty {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    background: var(--surface);
+  }
+  .warns { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
+  .pill {
+    padding: 3px 9px; font-size: 11px;
+    background: var(--surface); color: var(--warn);
+    border: 1px solid var(--warn);
+    font-family: var(--mono);
+  }
+
+  .read-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .hero {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 20px;
+  }
+  .hero-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--dim); margin-bottom: 4px;
+  }
+  .bpm-row { display: flex; align-items: baseline; gap: 10px; }
+  #bpm {
+    font-size: clamp(64px, 10vw, 108px); font-weight: 500;
+    line-height: .9; letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text); transition: color .3s;
+  }
+  #bpm.beat { animation: beat .22s ease-out; }
+  .hero.low #bpm { color: var(--dim); }
+  #pm { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; font-family: var(--mono); }
+  .quality {
+    margin-top: 12px; height: 2px; width: 100%;
+    background: var(--border); overflow: hidden;
+  }
+  #qbar { height: 100%; width: 0; background: var(--accent); transition: width .5s, background .3s; }
+  .hrv-row {
+    display: flex; align-items: baseline; gap: 8px;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+  }
+  .hrv-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  #rmssd { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .hrv-row .unit { font-size: 12px; color: var(--dim); font-family: var(--mono); }
+  .hrv-row.low #rmssd { color: var(--dim); }
+
+  .tl-wrap {
+    flex: 1; min-height: 120px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .tl-label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  #tl { flex: 1; width: 100%; min-height: 0; display: block; }
+
+  footer {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 16px; border-top: 1px solid var(--border);
+  }
+  .act {
+    padding: 7px 14px; font-size: 12px; font-weight: 500;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border);
+    transition: background .12s, border-color .12s;
+  }
+  .act:hover:not(:disabled) { background: var(--bg); border-color: var(--dim); }
+  .act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .act.primary:hover:not(:disabled) { background: #cf4045; border-color: #cf4045; }
+  .act:disabled { opacity: .35; cursor: default; }
+  footer .spacer { flex: 1; }
+  footer .credit { font-size: 11px; color: var(--dim); font-family: var(--mono); }
+
+  video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+
+  @keyframes beat { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #bpm.beat { animation: none; } .ecg path { animation: none; stroke-dashoffset: 0; } }
+</style>
+</head>
+<body>
+
+<!-- boot: heartbeat progress through real checks -->
+<div id="boot">
+  <div class="boot-panel">
+    <h1>Startup</h1>
+    <svg class="ecg" viewBox="0 0 480 90" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,45 L90,45 L100,45 L108,20 L116,70 L124,10 L132,80 L140,45 L160,45 L240,45 L250,45 L258,30 L266,60 L274,20 L282,70 L290,45 L310,45 L390,45 L400,45 L408,25 L416,65 L424,15 L432,75 L440,45 L480,45" />
+    </svg>
+    <ul class="checks" id="checks">
+      <li data-k="compat"><span class="mark"></span><span class="label">Device compatibility</span><span class="value"></span></li>
+      <li data-k="camera"><span class="mark"></span><span class="label">Camera access</span><span class="value"></span></li>
+      <li data-k="face"><span class="mark"></span><span class="label">Face detected</span><span class="value"></span></li>
+      <li data-k="quality"><span class="mark"></span><span class="label">Signal conditions</span><span class="value"></span></li>
+    </ul>
+    <div class="rating" id="rating" hidden>
+      <span class="lbl">Rating</span>
+      <span class="grade" id="grade">—</span>
+    </div>
+    <div class="recs" id="recs" hidden>
+      <strong>Fix these first</strong>
+      <ul id="rec-list"></ul>
+    </div>
+    <div class="boot-actions">
+      <button class="primary" id="boot-go" disabled>Start measuring</button>
+      <button id="boot-retry" hidden>Retry</button>
+    </div>
+  </div>
+</div>
+
+<!-- app -->
+<div id="app">
+  <header>
+    <div class="status" id="status"><span class="status-dot"></span><span id="status-text">idle</span></div>
+    <div class="meta" id="meta"></div>
+  </header>
+  <main>
+    <div class="cam-col">
+      <div class="cam-wrap">
+        <canvas id="face" width="480" height="560"></canvas>
+        <div id="flash"></div>
+        <div class="cam-empty" id="cam-empty">camera off</div>
+      </div>
+      <div class="warns" id="warn"></div>
+    </div>
+    <div class="read-col">
+      <div class="hero low" id="hero">
+        <div class="hero-label">Heart rate</div>
+        <div class="bpm-row">
+          <div id="bpm">—</div>
+          <div id="pm"></div>
+        </div>
+        <div class="quality"><div id="qbar"></div></div>
+        <div class="hrv-row low" id="hrv">
+          <span class="lbl">HRV</span>
+          <span id="rmssd">—</span>
+          <span class="unit">ms</span>
+        </div>
+      </div>
+      <div class="tl-wrap">
+        <div class="tl-label">Beats — last 20 s</div>
+        <canvas id="tl"></canvas>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <button class="act primary" id="btn-start" disabled>Start</button>
+    <button class="act" id="btn-stop" disabled>Stop</button>
+    <button class="act" id="btn-export" disabled>Export CSV</button>
+    <div class="spacer"></div>
+    <span class="credit">Rachit Ranade</span>
+  </footer>
+</div>
+
+<video id="video" playsinline muted></video>
+
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+
+if (matchMedia('(pointer: coarse)').matches || innerWidth < 720) {
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#8a8f98;font:13px system-ui;text-align:center;padding:24px">This demo needs a desktop browser with a webcam.</div>';
+  return;
+}
+
+/* ═══════════════════════════════════════════════
+   SIGNAL ENGINE — unchanged
+   ═══════════════════════════════════════════════ */
+const MIN_Q = 0.35;
+
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), half = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < half; k++) {
+        const a = i + k, b = a + half, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+function biquad(type, f0, fs) {
+  const w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2);
+  const b0 = type === 'lp' ? (1 - c) / 2 : (1 + c) / 2, b1 = type === 'lp' ? 1 - c : -(1 + c), a0 = 1 + al;
+  return [b0 / a0, b1 / a0, b0 / a0, -2 * c / a0, (1 - al) / a0];
+}
+function runBiquad(k, x) {
+  const [b0, b1, b2, a1, a2] = k, y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    y[i] = v; x2 = x1; x1 = x[i]; y2 = y1; y1 = v;
+  }
+  return y;
+}
+function filtfilt(k, x, fs) {
+  const n = x.length, P = Math.min(n - 1, Math.round(3 * fs)), z = new Float64Array(n + 2 * P);
+  for (let i = 0; i < P; i++) { z[i] = 2 * x[0] - x[P - i]; z[n + P + i] = 2 * x[n - 1] - x[n - 2 - i]; }
+  z.set(x, P);
+  let y = runBiquad(k, z); y.reverse(); y = runBiquad(k, y); y.reverse();
+  return y.slice(P, P + n);
+}
+function bandpass(x, fs, lo = 0.6, hi = 3.3) {
+  let m = 0; for (const v of x) m += v; m /= x.length;
+  const y = filtfilt(biquad('hp', lo, fs), Float64Array.from(x, v => v - m), fs);
+  return filtfilt(biquad('lp', hi, fs), y, fs);
+}
+
+class Engine {
+  constructor(win = 20, min = 10) { this.win = win; this.min = min; this.fs = 30; this.reset(); }
+  reset() { this.t = []; this.c = [0, 1, 2].map(() => [[], [], []]); this.sm = 0; }
+  add(ts, v) {
+    this.t.push(ts); for (let k = 0; k < 3; k++) for (let ch = 0; ch < 3; ch++) this.c[k][ch].push(v[k][ch]);
+    while (this.t.length > 1 && ts - this.t[0] > this.win) {
+      this.t.shift(); for (let k = 0; k < 3; k++) for (let ch = 0; ch < 3; ch++) this.c[k][ch].shift();
+    }
+  }
+  resample(v, n, fs) {
+    const out = new Float64Array(n), t0 = this.t[0], T = this.t; let j = 0;
+    for (let i = 0; i < n; i++) {
+      const tt = t0 + i / fs;
+      while (j < T.length - 2 && T[j + 1] < tt) j++;
+      const f = Math.min(1, Math.max(0, (tt - T[j]) / (T[j + 1] - T[j])));
+      out[i] = v[j] + f * (v[j + 1] - v[j]);
+    }
+    return out;
+  }
+  std(a) { let m = 0; for (const v of a) m += v; m /= a.length; let s = 0; for (const v of a) s += (v - m) * (v - m); return Math.sqrt(s / a.length); }
+  pos(R, G, B, fs) {
+    const n = R.length, L = Math.floor(1.6 * fs), h = new Float64Array(n);
+    if (n < L + 1) return h;
+    const S = () => new Float64Array(n + 1), pr = S(), pg = S(), pb = S(), prr = S(), pgg = S(), pbb = S(), prg = S(), prb = S(), pgb = S();
+    for (let i = 0; i < n; i++) {
+      pr[i + 1] = pr[i] + R[i]; pg[i + 1] = pg[i] + G[i]; pb[i + 1] = pb[i] + B[i];
+      prr[i + 1] = prr[i] + R[i] * R[i]; pgg[i + 1] = pgg[i] + G[i] * G[i]; pbb[i + 1] = pbb[i] + B[i] * B[i];
+      prg[i + 1] = prg[i] + R[i] * G[i]; prb[i + 1] = prb[i] + R[i] * B[i]; pgb[i + 1] = pgb[i] + G[i] * B[i];
+    }
+    for (let s = 0; s + L <= n; s++) {
+      const e = s + L, mr = (pr[e] - pr[s]) / L, mg = (pg[e] - pg[s]) / L, mb = (pb[e] - pb[s]) / L;
+      const Vr = ((prr[e] - prr[s]) / L - mr * mr) / (mr * mr), Vg = ((pgg[e] - pgg[s]) / L - mg * mg) / (mg * mg), Vb = ((pbb[e] - pbb[s]) / L - mb * mb) / (mb * mb);
+      const Crg = ((prg[e] - prg[s]) / L - mr * mg) / (mr * mg), Crb = ((prb[e] - prb[s]) / L - mr * mb) / (mr * mb), Cgb = ((pgb[e] - pgb[s]) / L - mg * mb) / (mg * mb);
+      const v1 = Vg + Vb - 2 * Cgb, v2 = Vg + Vb + 4 * Vr + 2 * Cgb - 4 * Crg - 4 * Crb;
+      const al = Math.sqrt(Math.max(v1, 0)) / (Math.sqrt(Math.max(v2, 0)) + 1e-9);
+      const cG = (1 + al) / mg, cB = (al - 1) / mb, cR = -2 * al / mr;
+      for (let i = s; i < e; i++) h[i] += cR * R[i] + cG * G[i] + cB * B[i];
+    }
+    return h;
+  }
+  spectrum(pulse, fs, prior) {
+    const n = pulse.length, N = fs > 45 ? 8192 : 4096, re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < n; i++) re[i] = pulse[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+    fft(re, im);
+    const df = fs / N, kLo = Math.ceil(0.7 / df), kHi = Math.floor(3.0 / df), pw = k => re[k] * re[k] + im[k] * im[k];
+    const P = new Float64Array(kHi + 2); let pk = kLo, tot = 0;
+    for (let k = kLo; k <= kHi; k++) { P[k] = pw(k); tot += P[k]; if (P[k] > P[pk]) pk = k; }
+    if (pk * df / 2 >= 0.9) {
+      const kh = Math.round(pk * df / 2 / df), w = Math.round(0.05 / df); let best = kh;
+      for (let k = Math.max(kLo, kh - w); k <= Math.min(kHi, kh + w); k++) if (P[k] > P[best]) best = k;
+      if (P[best] > 0.6 * P[pk]) pk = best;
+    }
+    if (prior > 0) {
+      const kp = Math.round(prior / 60 / df), w = Math.round(12 / 60 / df); let best = -1;
+      for (let k = Math.max(kLo, kp - w); k <= Math.min(kHi, kp + w); k++) if (best < 0 || P[k] > P[best]) best = k;
+      if (best >= 0 && P[best] >= 0.5 * P[pk]) pk = best;
+    }
+    let f = pk * df;
+    const a = pw(pk - 1), b = pw(pk), c = pw(pk + 1), d = a - 2 * b + c;
+    if (d < 0) f += 0.5 * (a - c) / d * df;
+    let sig = 0; for (let k = kLo; k <= kHi; k++) if (Math.abs(k * df - f) <= 0.1) sig += P[k];
+    return { bpm: f * 60, quality: tot > 0 ? Math.min(1, sig / tot) : 0 };
+  }
+  pulseData(minSec) {
+    const T = this.t, ms = minSec === undefined ? this.min : minSec;
+    if (T.length < 2 || T.at(-1) - T[0] < ms) return null;
+    const fs = this.fs, n = Math.floor((T.at(-1) - T[0]) * fs);
+    const per = [0, 1, 2].map(k => {
+      const [r, g, b] = this.c[k].map(ch => this.resample(ch, n, fs));
+      const p = bandpass(this.pos(r, g, b, fs), fs);
+      return { p, sd: this.std(p) || 1, q: this.spectrum(p, fs, 0).quality };
+    });
+    const ws = per.map(o => Math.max(o.q - 0.15, 0.02) ** 2), sw = ws[0] + ws[1] + ws[2], pulse = new Float64Array(n);
+    per.forEach((o, k) => { const w = ws[k] / sw / o.sd; for (let i = 0; i < n; i++) pulse[i] += w * o.p[i]; });
+    return { pulse, per: per.map(o => o.p), t0: T[0], fs, qs: per.map(o => o.q) };
+  }
+  estimate() {
+    const pd = this.pulseData(); if (!pd) return null;
+    const fs = pd.fs, pulse = pd.pulse, n = pulse.length, sp = this.spectrum(pulse, fs, this.sm);
+    if (sp.quality >= MIN_Q) {
+      if (this.sm === 0) this.sm = sp.bpm;
+      else { const d = sp.bpm - this.sm; if (Math.abs(d) < 30 || sp.quality > 0.6) this.sm += Math.max(-3, Math.min(3, d * 0.4)); }
+    }
+    const T = n / fs, snr = sp.quality / Math.max(1 - sp.quality, 0.02);
+    const sigma = Math.sqrt(((60 / T) / Math.sqrt(Math.max(snr, 0.25))) ** 2 + 4);
+    return { bpm: this.sm > 0 ? this.sm : sp.bpm, raw: sp.bpm, quality: sp.quality, sigma, pulse, per: pd.per, t0: pd.t0, fs };
+  }
+}
+
+const HRV_WIN = 60, HRV_DEBIAS = true, RHO_MIN = 0.75, HRV_FLOOR_MAX = 45;
+const parab = (p, i) => { const d = p[i - 1] - 2 * p[i] + p[i + 1]; return d < 0 ? 0.5 * (p[i - 1] - p[i + 1]) / d : 0; };
+
+function alignBeats(p, cand, fs, a, m) {
+  const n = p.length, J = 2 * a + 1, T = new Float64Array(J); let used = 0;
+  for (const i of cand) { if (i - a < 0 || i + a >= n) continue; for (let j = 0; j < J; j++) T[j] += p[i - a + j]; used++; }
+  if (used < 4) return null;
+  let tm = 0; for (let j = 0; j < J; j++) { T[j] /= used; tm += T[j]; } tm /= J;
+  let TT = 0; for (let j = 0; j < J; j++) { T[j] -= tm; TT += T[j] * T[j]; }
+  return cand.map(i => {
+    if (i - a - m < 0 || i + a + m >= n) return null;
+    const c = new Float64Array(2 * m + 1); let bi = 0;
+    for (let l = -m; l <= m; l++) { let s = 0; const base = i + l - a; for (let j = 0; j < J; j++) s += T[j] * p[base + j]; c[l + m] = s; if (c[l + m] > c[bi]) bi = l + m; }
+    let dl = 0; if (bi > 0 && bi < 2 * m) { const d = c[bi - 1] - 2 * c[bi] + c[bi + 1]; if (d < 0) dl = 0.5 * (c[bi - 1] - c[bi + 1]) / d; }
+    const base = i + (bi - m) - a; let e2 = 0; for (let j = 0; j < J; j++) e2 += p[base + j] * p[base + j];
+    return { lag: bi - m + dl, rho: c[bi] / (Math.sqrt(TT * e2) + 1e-30), amp: c[bi] / TT };
+  });
+}
+function findBeats(pd, bpm) {
+  const { pulse: p, t0, fs } = pd, n = p.length, tEnd = t0 + (n - 1) / fs; let mx = 0;
+  for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(p[i]));
+  const lo = t0 + 0.8, hi = tEnd - 0.5, gap = Math.max(0.3, 0.65 * 60 / bpm), cand = [], out = { found: [], lo, hi, jit: 0.03 };
+  if (!mx) return out;
+  for (let i = 2; i < n - 2; i++) {
+    const t = t0 + i / fs; if (t < lo || t > hi) continue;
+    if (p[i] > p[i - 1] && p[i] >= p[i + 1] && p[i] > 0.3 * mx) {
+      const prev = cand[cand.length - 1];
+      if (prev !== undefined && (i - prev) / fs < gap) { if (p[i] > p[prev]) cand[cand.length - 1] = i; } else cand.push(i);
+    }
+  }
+  const a = Math.round(0.30 * fs), m = Math.round(0.12 * fs), sigs = [p].concat(pd.per || []);
+  const al = sigs.map(sg => alignBeats(sg, cand, fs, a, m));
+  if (!al[0]) { out.found = cand.map(i => ({ t: t0 + (i + parab(p, i)) / fs, a: Math.min(1, p[i] / mx) })); return out; }
+  const found = []; let vsum = 0, vn = 0;
+  cand.forEach((i, ci) => {
+    const f = al[0][ci]; if (!f || f.rho < RHO_MIN || f.amp < 0.3) return;
+    const lags = []; for (let k = 1; k < al.length; k++) { const r = al[k] && al[k][ci]; if (r && r.rho >= 0.5) lags.push(r.lag); }
+    let lag = f.lag;
+    if (lags.length >= 2) {
+      lag = lags.reduce((u, x) => u + x, 0) / lags.length;
+      let v = 0; for (const x of lags) v += (x - lag) * (x - lag); v /= lags.length - 1;
+      vsum += v / lags.length; vn++;
+    }
+    found.push({ t: t0 + (i + lag) / fs, a: Math.min(1, Math.max(0.05, p[i] / mx)), rho: f.rho });
+  });
+  if (vn >= 5) out.jit = Math.sqrt(vsum / vn) / fs;
+  found.sort((x, y) => x.t - y.t);
+  out.found = found.filter((b, k) => k === 0 || b.t - found[k - 1].t >= 0.5 * gap);
+  return out;
+}
+function mergeBeats(arr, found, lo, hi, keepFrom, jit) {
+  const keep = arr.filter(b => (b.t < lo || b.t > hi) && b.t >= keepFrom);
+  const all = keep.concat(found.map(b => ({ t: b.t, a: b.a, jit }))).sort((x, y) => x.t - y.t), out = [];
+  for (const b of all) {
+    const l = out[out.length - 1];
+    if (l && b.t - l.t < 0.33) { if (b.a > l.a) out[out.length - 1] = b; } else out.push(b);
+  }
+  return out;
+}
+function cleanIbis(beats) {
+  const iv = []; for (let i = 1; i < beats.length; i++) iv.push({ t: beats[i].t, d: beats[i].t - beats[i - 1].t, jit: beats[i].jit || 0 });
+  iv.forEach((x, k) => {
+    const nb = iv.slice(Math.max(0, k - 4), k + 5).map(y => y.d).sort((u, v) => u - v), med = nb[nb.length >> 1];
+    x.ok = x.d >= 0.33 && x.d <= 1.6 && Math.abs(x.d - med) <= 0.2 * med;
+  });
+  return iv;
+}
+function computeHRV(beats, tNow) {
+  const iv = cleanIbis(beats.filter(b => b.t > tNow - HRV_WIN - 1)).filter(x => x.t > tNow - HRV_WIN);
+  const good = iv.filter(x => x.ok); if (good.length < 12) return null;
+  let s2 = 0, nd = 0, jit2 = 0;
+  for (let k = 1; k < iv.length; k++) if (iv[k].ok && iv[k - 1].ok) { const d = iv[k].d - iv[k - 1].d; s2 += d * d; nd++; }
+  if (nd < 8) return null;
+  for (const x of good) jit2 += x.jit * x.jit; jit2 /= good.length;
+  const cover = good.length / (HRV_WIN / (good.reduce((u, x) => u + x.d, 0) / good.length));
+  const raw = Math.sqrt(s2 / nd) * 1000, floor = Math.sqrt(6 * jit2) * 1000;
+  const rmssd = HRV_DEBIAS ? Math.sqrt(Math.max(raw * raw - floor * floor, 0)) : raw;
+  const mean = good.reduce((u, x) => u + x.d, 0) / good.length, sdnn = Math.sqrt(good.reduce((u, x) => u + (x.d - mean) ** 2, 0) / good.length) * 1000;
+  return { rmssd, raw, floor, sdnn, n: good.length, frac: Math.min(1, cover), hr: 60 / mean };
+}
+
+const Snd = (() => {
+  let ctx = null;
+  const ensure = () => {
+    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A(); }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  };
+  addEventListener('pointerdown', ensure); addEventListener('keydown', ensure);
+  function tone(f, d, v, f2) {
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.03);
+  }
+  return { beat: () => tone(82, 0.15, 0.13, 46), warn: () => tone(520, 0.12, 0.035), ok: () => tone(660, 0.2, 0.05), bad: () => tone(180, 0.25, 0.05, 90) };
+})();
+
+/* ═══════════════════════════════════════════════
+   BOOT SEQUENCE
+   Runs real checks in order. Each check updates
+   its row. If a check fails, later ones are skipped
+   and the recommendations panel appears.
+   ═══════════════════════════════════════════════ */
+const boot = {
+  rows: {},
+  ratings: {},
+  active: null,
+  done: false,
+};
+document.querySelectorAll('#checks li').forEach(li => { boot.rows[li.dataset.k] = li; });
+
+function setRow(k, state, value) {
+  const li = boot.rows[k]; if (!li) return;
+  li.className = state;
+  li.querySelector('.value').textContent = value || '';
+}
+function resetRows() {
+  for (const k in boot.rows) { boot.rows[k].className = ''; boot.rows[k].querySelector('.value').textContent = ''; }
+  $('rating').hidden = true;
+  $('recs').hidden = true;
+  $('grade').className = 'grade';
+  $('grade').textContent = '—';
+  $('boot-go').disabled = true;
+  $('boot-retry').hidden = true;
+  $('boot-go').textContent = 'Start measuring';
+  boot.done = false;
+}
+function showRecs(list) {
+  $('rec-list').innerHTML = list.map(t => `<li>${t}</li>`).join('');
+  $('recs').hidden = list.length === 0;
+}
+function failAt(k, value, recs) {
+  setRow(k, 'bad', value);
+  showRecs(recs);
+  $('boot-go').disabled = true;
+  $('boot-retry').hidden = false;
+  Snd.bad();
+  boot.done = true;
+}
+function gradeFromChecks() {
+  // three signals: fps, resolution, lighting
+  const g = boot.ratings;
+  const bad = Object.values(g).filter(v => v === 'bad').length;
+  const ok = Object.values(g).filter(v => v === 'ok').length;
+  let grade = 'GOOD';
+  if (bad > 0) grade = 'BAD';
+  else if (ok > 0) grade = 'OK';
+  $('rating').hidden = false;
+  const el = $('grade');
+  el.textContent = grade;
+  el.className = 'grade ' + (grade === 'GOOD' ? 'ok' : grade === 'OK' ? 'warn' : 'bad');
+  return grade;
+}
+function rateFromValue(v, okMin, goodMin) {
+  if (v >= goodMin) return 'good';
+  if (v >= okMin) return 'ok';
+  return 'bad';
+}
+
+async function runBoot() {
+  resetRows();
+  boot.ratings = {};
+
+  // ── 1. compatibility ─────────────────────────
+  setRow('compat', 'active');
+  await sleep(180);
+  const compat = !!navigator.mediaDevices?.getUserMedia;
+  if (!compat) {
+    failAt('compat', 'unsupported', [
+      'This browser does not support camera access.',
+      'Use a recent version of Chrome, Edge, or Firefox on a desktop.',
+    ]);
+    return;
+  }
+  setRow('compat', 'ok', 'passed');
+
+  // ── 2. camera permission + stream ────────────
+  setRow('camera', 'active');
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      audio: false,
+    });
+    setRow('camera', 'ok', 'granted');
+  } catch (e) {
+    failAt('camera', 'denied', [
+      'The browser blocked camera access.',
+      'Click the camera icon in the address bar and choose "Allow".',
+      'Reload the page once permission is granted.',
+    ]);
+    return;
+  }
+
+  // hand the stream to the real video element so the app can use it
+  const video = $('video');
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) { /* autoplay policy; user already clicked */ }
+
+  // ── 3. face detection ────────────────────────
+  setRow('face', 'active', 'waiting for detector');
+  const detector = await loadDetectorOnce();
+  if (!detector) {
+    // still acceptable — we fall back to a centre box
+    setRow('face', 'ok', 'fallback (centre box)');
+  } else {
+    const found = await waitForFace(detector, 8000);
+    if (!found) {
+      failAt('face', 'not found', [
+        'No face was detected in the camera view.',
+        'Move so your face fills most of the frame.',
+        'Remove anything covering your face.',
+        'Light your face from the front — a window or a lamp works.',
+      ]);
+      stopStream(stream);
+      return;
+    }
+    setRow('face', 'ok', 'found');
+  }
+
+  // ── 4. quality: fps, resolution, lighting ────
+  setRow('quality', 'active', 'sampling…');
+  const stats = await sampleStreamQuality(stream);
+  const fpsRating = rateFromValue(stats.fps, 24, 28);
+  const resRating = rateFromValue(Math.min(stats.width, stats.height), 480, 640);
+  const lumRating = rateFromValue(stats.lum, 55, 85);
+
+  boot.ratings = { fps: fpsRating, resolution: resRating, lighting: lumRating };
+  const worst = [fpsRating, resRating, lumRating].reduce((a, b) => rank(b) < rank(a) ? b : a, 'good');
+  setRow('quality', worst === 'good' ? 'ok' : worst === 'ok' ? 'ok' : 'bad',
+    `${Math.round(stats.fps)} fps · ${stats.width}×${stats.height} · ${Math.round(stats.lum)} lx`);
+
+  const grade = gradeFromChecks();
+  const recs = [];
+  if (lumRating === 'bad') recs.push('Increase light — face a window or lamp, not a screen.');
+  if (fpsRating === 'bad') recs.push('Close other tabs and apps using the camera to free up frames.');
+  if (resRating === 'bad') recs.push('Use a camera that delivers at least 480p.');
+
+  if (grade === 'BAD') {
+    failAt('quality', 'rating: bad', recs);
+    stopStream(stream);
+    return;
+  }
+
+  // all good (OK or GOOD)
+  $('boot-go').disabled = false;
+  $('boot-go').textContent = grade === 'GOOD' ? 'Start measuring' : 'Start anyway (OK)';
+  showRecs(recs);
+  $('boot-retry').hidden = true;
+  boot.done = true;
+  boot.stream = stream;
+  boot.detector = detector;
+  if (recs.length) Snd.warn(); else Snd.ok();
+}
+const rank = r => r === 'good' ? 2 : r === 'ok' ? 1 : 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function sampleStreamQuality(stream) {
+  const track = stream.getVideoTracks()[0];
+  const st = track.getSettings ? track.getSettings() : {};
+  const width = st.width || 640, height = st.height || 480;
+  // fps: measure real frame delivery over ~1 s
+  const video = $('video');
+  let frames = 0;
+  const start = performance.now();
+  await new Promise(resolve => {
+    const tick = () => { frames++; if (performance.now() - start < 1000) requestAnimationFrame(tick); else resolve(); };
+    requestAnimationFrame(tick);
+  });
+  const fps = frames / ((performance.now() - start) / 1000);
+  // lighting: mean luminance of a downscaled frame
+  const tmp = document.createElement('canvas'); tmp.width = 32; tmp.height = 24;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  tctx.drawImage(video, 0, 0, 32, 24);
+  const d = tctx.getImageData(0, 0, 32, 24).data;
+  let lum = 0; for (let i = 0; i < d.length; i += 4) lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  lum /= (d.length / 4);
+  return { width, height, fps, lum };
+}
+
+let detOnce = null;
+async function loadDetectorOnce() {
+  if (detOnce !== null) return detOnce;
+  detOnce = (async () => {
+    try {
+      const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const m = await import(`${base}/vision_bundle.mjs`);
+      const fs = await m.FilesetResolver.forVisionTasks(`${base}/wasm`);
+      return await m.FaceDetector.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite' },
+        runningMode: 'VIDEO',
+      });
+    } catch (e) { return null; }
+  })();
+  return detOnce;
+}
+async function waitForFace(detector, timeoutMs) {
+  const video = $('video');
+  const t0 = performance.now();
+  const tmp = document.createElement('canvas'); tmp.width = 320; tmp.height = 240;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  while (performance.now() - t0 < timeoutMs) {
+    tctx.drawImage(video, 0, 0, 320, 240);
+    try {
+      const dets = detector.detectForVideo(tmp, performance.now()).detections;
+      if (dets.length > 0) return true;
+    } catch (e) { /* ignore transient errors */ }
+    await sleep(200);
+  }
+  return false;
+}
+function stopStream(stream) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+}
+
+$('boot-retry').onclick = () => runBoot();
+$('boot-go').onclick = () => {
+  if (!boot.done || !boot.stream) return;
+  $('boot').classList.add('gone');
+  $('app').classList.add('on');
+  $('cam-empty').style.display = 'none';
+  layoutFace();
+  setStatus('live', true);
+  startApp(boot.stream, boot.detector);
+};
+
+/* ═══════════════════════════════════════════════
+   APP — same measurement pipeline as before
+   ═══════════════════════════════════════════════ */
+const video = $('video'), work = document.createElement('canvas');
+const wctx = work.getContext('2d', { willReadFrequently: true });
+const tiny = document.createElement('canvas'), tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));
+const engine = new Engine();
+
+let running = false, gen = 0, detector = null;
+let lastDet = 0, detEvery = 500, target = null, cur = null, noFaceSince = null, lostReset = false;
+let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = null, flagUntil = 0, mv = [];
+let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
+let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
+let clk = null, beatsT = [], tlPulse = null, tlMx = 1, flashAt = -1e9, wasOk = false, hrHidden = false, curOk = false, curBpm = 60;
+const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
+const TL_WIN = 20;
+const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
+
+function setStatus(text, live) {
+  $('status-text').textContent = text;
+  $('status').classList.toggle('live', !!live);
+}
+function startApp(stream, det) {
+  detector = det;
+  work.width = 480; work.height = Math.round(480 * video.videoHeight / video.videoWidth);
+  const g = ++gen;
+  if (stream.getVideoTracks()[0]) setTimeout(() => { if (gen === g) lockCamera(stream.getVideoTracks()[0]); }, 2000);
+  running = true;
+  $('btn-start').disabled = true;
+  $('btn-stop').disabled = false;
+  $('btn-export').disabled = false;
+  schedule(g);
+}
+$('btn-start').onclick = () => { if (!running) runBoot(); };
+$('btn-stop').onclick = () => {
+  running = false; gen++;
+  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+  setStatus('stopped', false);
+  $('btn-start').disabled = false;
+  $('btn-stop').disabled = true;
+  $('cam-empty').style.display = 'grid';
+  $('boot').classList.remove('gone');
+  resetRows();
+};
+$('btn-export').onclick = () => {
+  const all = [];
+  for (const r of rows) all.push({ type: 'reading', ...r });
+  for (const r of rawRows) all.push({ type: 'raw', ...r });
+  if (all.length) download('rppg-data.csv', all);
+};
+
+async function lockCamera(tr) {
+  try {
+    const caps = tr.getCapabilities ? tr.getCapabilities() : {}, st = tr.getSettings ? tr.getSettings() : {}, adv = {};
+    if (caps.exposureMode && caps.exposureMode.includes('manual')) {
+      adv.exposureMode = 'manual'; if (st.exposureTime) adv.exposureTime = st.exposureTime; if (st.iso) adv.iso = st.iso;
+    }
+    if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual')) {
+      adv.whiteBalanceMode = 'manual'; if (st.colorTemperature) adv.colorTemperature = st.colorTemperature;
+    }
+    if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] });
+  } catch (e) {}
+}
+function schedule(g) {
+  if (!running || g !== gen) return;
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => { schedule(g); if (g === gen) onFrame(now, meta); });
+  else requestAnimationFrame(now => { schedule(g); if (g === gen) onFrame(now, {}); });
+}
+function setHidden(v) {
+  if (v === hrHidden) return; hrHidden = v;
+  if (v) { $('qbar').style.width = '0px'; beat.on = false; wasOk = false; curOk = false; }
+}
+function resetSignal() { engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0; }
+
+function updateBox(now, ts, W, H) {
+  if (detector && now - lastDet > detEvery) {
+    lastDet = now;
+    try {
+      const t0 = performance.now(), dets = detector.detectForVideo(work, t0).detections;
+      detEvery = Math.max(500, (performance.now() - t0) * 10);
+      if (!dets.length) target = null;
+      else {
+        const bb = dets.map(d => d.boundingBox).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        const nb = { x: bb.originX, y: bb.originY, w: bb.width, h: bb.height, det: true };
+        if (cur && Math.abs(nb.x - cur.x) < 0.03 * cur.w && Math.abs(nb.y - cur.y) < 0.03 * cur.w && Math.abs(nb.w - cur.w) < 0.05 * cur.w) target = { ...cur };
+        else target = nb;
+      }
+    } catch (e) { detector = null; }
+  }
+  if (!detector && !target) target = { x: W * 0.3, y: H * 0.2, w: W * 0.4, h: H * 0.6, det: false };
+  if (target) {
+    noFaceSince = null;
+    if (!cur) cur = { ...target };
+    else { for (const k of ['x', 'y', 'w', 'h']) cur[k] += (target[k] - cur[k]) * 0.15; cur.det = target.det; }
+  } else {
+    if (noFaceSince === null) noFaceSince = ts;
+    if (ts - noFaceSince > 1.5) cur = null;
+  }
+}
+function faceRois(b, W, H) {
+  const raw = [
+    [b.x + b.w * 0.28, b.y + b.h * (b.det ? -0.13 : 0.02), b.w * 0.44, b.h * 0.17],
+    [b.x + b.w * 0.11, b.y + b.h * 0.51, b.w * 0.26, b.h * 0.16],
+    [b.x + b.w * 0.63, b.y + b.h * 0.51, b.w * 0.26, b.h * 0.16],
+  ];
+  return raw.map(r => {
+    let [x, y, w, h] = r.map(Math.floor);
+    x = Math.max(0, Math.min(x, W - 2)); y = Math.max(0, Math.min(y, H - 2));
+    return [x, y, Math.max(2, Math.min(w, W - x)), Math.max(2, Math.min(h, H - y))];
+  });
+}
+function sampleRoi(x, y, w, h) {
+  const d = wctx.getImageData(x, y, w, h).data, n = d.length / 4; let s = 0;
+  for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const lim = 0.65 * s / n; let r = 0, g = 0, b = 0, c = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] > 249 || d[i + 1] > 249 || d[i + 2] > 249) continue;
+    if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < lim) continue;
+    r += d[i]; g += d[i + 1]; b += d[i + 2]; c++;
+  }
+  if (!c) return [s / n, s / n, s / n];
+  return [r / c, g / c, b / c];
+}
+
+function onFrame(now, meta) {
+  if (useCap === null) useCap = typeof meta.captureTime === 'number';
+  const ts = (useCap ? meta.captureTime : now) / 1000;
+  if (!fsSet && prevRawTs) {
+    dts.push(ts - prevRawTs);
+    if (dts.length >= 45) { dts.sort((a, b) => a - b); const md = dts[dts.length >> 1]; engine.fs = md > 0 && 1 / md > 48 ? 60 : 30; engine.reset(); fsSet = true; }
+  }
+  prevRawTs = ts;
+  if (ts - lastTs < 0.012) return;
+  lastTs = ts; frame++; clk = { ts, wall: performance.now() };
+  const W = work.width, H = work.height;
+  wctx.drawImage(video, 0, 0, W, H);
+  updateBox(now, ts, W, H);
+  if (noFaceSince !== null && ts - noFaceSince >= 3) { setHidden(true); $('hero').classList.add('low'); }
+  if (!cur) {
+    if (!lostReset) { resetSignal(); lostReset = true; $('hero').classList.add('low'); }
+    setWarns([]); drawPreview(null); return;
+  }
+  lostReset = false;
+  const rois = faceRois(cur, W, H), ms = rois.map(r => sampleRoi(...r));
+  const m = [0, 1, 2].map(i => (ms[0][i] + ms[1][i] + ms[2][i]) / 3);
+  mv.push({ t: ts, x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 }); while (mv[0].t < ts - 1) mv.shift();
+  const d = Math.hypot(mv.at(-1).x - mv[0].x, mv.at(-1).y - mv[0].y) / cur.w;
+  if (d > 0.12) { flagUntil = ts + 1.5; moveUntil = ts + 1.5; }
+  if (d > 0.35) resetSignal();
+  const lum = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2];
+  if (prevLum !== null) { const j = Math.abs(lum - prevLum) / prevLum; if (j > 0.10) { resetSignal(); flagUntil = ts + 2; jumpUntil = ts + 2; } else if (j > 0.04) { flagUntil = ts + 2; jumpUntil = ts + 2; } }
+  prevLum = lum; engine.add(ts, ms);
+  if (frame % 6 === 0) {
+    tctx.drawImage(work, 0, 0, 16, 9); const td = tctx.getImageData(0, 0, 16, 9).data; let sum = 0;
+    for (let i = 0; i < td.length; i += 4) sum += 0.299 * td[i] + 0.587 * td[i + 1] + 0.114 * td[i + 2];
+    frameLumS = frameLumS < 0 ? sum / 144 : frameLumS * 0.8 + sum / 144 * 0.2;
+    faceLumS = faceLumS < 0 ? lum : faceLumS * 0.8 + lum * 0.2;
+    if (!dark && (frameLumS < 70 || faceLumS < 40)) dark = true; else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
+  }
+  updateWarns(ts);
+  rawRows.push({ t: ts.toFixed(3), r: m[0].toFixed(2), g: m[1].toFixed(2), b: m[2].toFixed(2) });
+  if (rawRows.length > 30000) rawRows.splice(0, 3000);
+  drawPreview(rois);
+
+  if (ts - lastUi >= 1) {
+    lastUi = ts; lastPulse = ts;
+    const res = engine.estimate(); if (res) handleEstimate(res, ts);
+  } else if (curOk && ts - lastPulse >= 0.25) {
+    lastPulse = ts; const pd = engine.pulseData();
+    if (pd) { updateBeats(pd, curBpm, true); planFromBeats(curBpm); }
+  }
+}
+function handleEstimate(res, ts) {
+  const moving = ts < flagUntil, bpm = Math.round(res.bpm), plausible = bpm >= 50;
+  streak = res.quality >= MIN_Q ? streak + 1 : 0;
+  const pdx = { pulse: res.pulse, per: res.per, t0: res.t0, fs: res.fs }, fb = findBeats(pdx, res.bpm);
+  const cover = fb.found.length / (((fb.hi - fb.lo) * res.bpm / 60) || 1);
+  const ok = streak >= 2 && cover >= 0.5 && !moving && plausible;
+  setHidden(!plausible);
+  $('hero').classList.toggle('low', !ok);
+  $('bpm').textContent = bpm;
+  $('pm').textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '';
+  if (!hrHidden) { $('qbar').style.width = Math.round(res.quality * 100) + '%'; $('qbar').style.background = ok ? 'var(--accent)' : 'var(--border)'; }
+  wasOk = ok; curOk = ok; curBpm = res.bpm;
+  const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
+  updateBeats(pdx, res.bpm, ok, fb);
+  if (ok) planFromBeats(res.bpm); else beat.on = false;
+  const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
+  $('rmssd').textContent = h ? Math.round(h.rmssd) : '—';
+  $('hrv').classList.toggle('low', !hrvOk);
+  rows.push({ time: new Date().toISOString(), bpm, raw_bpm: res.raw.toFixed(1), signal_pct: Math.round(res.quality * 100), plus_minus: res.sigma.toFixed(1),
+    greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
+    sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
+}
+function updateBeats(pd, bpm, ok, fb) {
+  tlPulse = pd;
+  let mx = 0; for (const v of pd.pulse) mx = Math.max(mx, Math.abs(v));
+  tlMx = tlMx === 1 ? (mx || 1) : tlMx * 0.6 + (mx || tlMx) * 0.4;
+  if (!ok) return;
+  const f = fb || findBeats(pd, bpm), tEnd = pd.t0 + (pd.pulse.length - 1) / pd.fs;
+  beatsT = mergeBeats(beatsT, f.found, f.lo, f.hi, tEnd - HRV_WIN - 20, f.jit);
+}
+function planFromBeats(bpm) {
+  if (!beatsT.length || !clk) { beat.on = false; return; }
+  const per = 60 / bpm, tr = renderT(performance.now()), last = beatsT[beatsT.length - 1].t;
+  const k = Math.max(1, Math.ceil((tr + 0.15 - last) / per));
+  beat.per = per * 1000; beat.at = performance.now() + (last + k * per - tr) * 1000; beat.on = true;
+}
+
+function drawPreview(rois) {
+  const c = $('face'), x = c.getContext('2d'), CW = c.width, CH = c.height, vw = video.videoWidth, vh = video.videoHeight;
+  x.save(); x.fillStyle = '#1c1f24'; x.fillRect(0, 0, CW, CH); x.translate(CW, 0); x.scale(-1, 1);
+  if (!rois) {
+    const s = Math.max(CW / vw, CH / vh); x.globalAlpha = 0.2;
+    x.drawImage(video, (vw - CW / s) / 2, (vh - CH / s) / 2, CW / s, CH / s, 0, 0, CW, CH); x.restore(); return;
+  }
+  const k = vw / work.width, cw = cur.w * 2.1, ch = cw * CH / CW, sx = cur.x + cur.w / 2 - cw / 2, sy = cur.y + cur.h * 0.42 - ch / 2;
+  x.drawImage(video, sx * k, sy * k, cw * k, ch * k, 0, 0, CW, CH);
+  const fl = flashLevel(performance.now());
+  x.strokeStyle = fl > 0.03 ? `rgba(229,72,77,${(0.55 + 0.45 * fl).toFixed(2)})` : 'rgba(255,255,255,.25)'; x.lineWidth = 1.5;
+  for (const [rx, ry, rw, rh] of rois) x.strokeRect((rx - sx) / cw * CW, (ry - sy) / ch * CH, rw / cw * CW, rh / ch * CH);
+  x.restore();
+}
+function layoutFace() {
+  const f = $('face'), wrap = f.parentElement;
+  const hh = wrap.clientHeight, ww = wrap.clientWidth;
+  const ratio = 480 / 560;
+  let w = ww, h = w / ratio;
+  if (h > hh) { h = hh; w = h * ratio; }
+  f.width = 480; f.height = 560;
+  f.style.width = Math.floor(w) + 'px'; f.style.height = Math.floor(h) + 'px';
+  $('flash').style.width = f.style.width; $('flash').style.height = f.style.height;
+  $('flash').style.left = Math.floor((ww - w) / 2) + 'px';
+  $('flash').style.top = Math.floor((hh - h) / 2) + 'px';
+}
+addEventListener('resize', layoutFace);
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+function fit(c) { const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
+function drawTimeline(nowMs) {
+  const c = $('tl'); fit(c); const x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
+  const xr = w - 8 * dpr, yw = h * 0.45, A = h * 0.28, lane = h * 0.85;
+  const tr = clk ? renderT(nowMs) : 0, X = t => xr - (tr - t) / TL_WIN * xr;
+  x.lineWidth = dpr; x.strokeStyle = 'rgba(255,255,255,.05)';
+  if (clk) for (let t = Math.floor(tr / 5) * 5; t > tr - TL_WIN; t -= 5) { x.beginPath(); x.moveTo(X(t), 0); x.lineTo(X(t), h); x.stroke(); }
+  x.strokeStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.moveTo(0, yw); x.lineTo(xr, yw); x.stroke();
+  x.beginPath(); x.moveTo(0, lane); x.lineTo(xr, lane); x.stroke();
+  const flash = Math.max(0, 1 - (nowMs - flashAt) / 700);
+  x.strokeStyle = `rgba(255,255,255,${(0.12 + 0.5 * flash).toFixed(3)})`; x.beginPath(); x.moveTo(xr, 0); x.lineTo(xr, h); x.stroke();
+  if (clk && tlPulse) {
+    const { pulse: p, t0, fs } = tlPulse, a = curOk ? 0.75 : 0.22;
+    const g = x.createLinearGradient(0, 0, xr, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, `rgba(255,255,255,${(a * 0.5).toFixed(2)})`); g.addColorStop(1, `rgba(255,255,255,${a})`);
+    x.strokeStyle = g; x.lineWidth = 1.4 * dpr; x.lineJoin = 'round'; x.beginPath(); let started = false;
+    for (let i = Math.max(0, Math.floor((tr - TL_WIN - t0) * fs)); i < p.length; i++) {
+      const px = X(t0 + i / fs), py = yw - Math.max(-1.3, Math.min(1.3, p[i] / tlMx)) * A;
+      if (!started) { x.moveTo(px, py); started = true; } else x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  x.lineCap = 'round';
+  for (let i = 0; i < beatsT.length; i++) {
+    const b = beatsT[i], bx = X(b.t); if (bx < 0 || bx > xr + 2) continue;
+    const al = Math.max(0.15, Math.pow(1 - (tr - b.t) / TL_WIN, 0.8)), by = yw - Math.min(1, b.a) * A;
+    x.strokeStyle = `rgba(229,72,77,${(al * 0.3).toFixed(3)})`; x.lineWidth = dpr; x.beginPath(); x.moveTo(bx, by); x.lineTo(bx, lane); x.stroke();
+    x.strokeStyle = `rgba(229,72,77,${al.toFixed(3)})`; x.lineWidth = 2.4 * dpr; x.beginPath(); x.moveTo(bx, lane - 8 * dpr); x.lineTo(bx, lane + 8 * dpr); x.stroke();
+    x.fillStyle = `rgba(229,72,77,${al.toFixed(3)})`; x.beginPath(); x.arc(bx, by, 3 * dpr, 0, 6.2832); x.fill();
+    if (i > 0) {
+      const px = X(beatsT[i - 1].t);
+      x.strokeStyle = `rgba(255,255,255,${(al * 0.15).toFixed(3)})`; x.lineWidth = dpr;
+      x.beginPath(); x.moveTo(px + 3 * dpr, lane); x.lineTo(bx - 3 * dpr, lane); x.stroke();
+    }
+  }
+  if (flash > 0) {
+    x.strokeStyle = `rgba(229,72,77,${(flash * flash * 0.7).toFixed(3)})`; x.lineWidth = 1.6 * dpr;
+    x.beginPath(); x.arc(xr, yw, (5 + 26 * (1 - flash)) * dpr, 0, 6.2832); x.stroke();
+  }
+}
+function flashLevel(nowMs) { const f = Math.max(0, 1 - (nowMs - flashAt) / 600); return f * f; }
+function flashFace(nowMs) { $('flash').style.opacity = cur && curOk ? (0.55 * flashLevel(nowMs)).toFixed(3) : '0'; }
+
+function updateWarns(ts) {
+  const w = [];
+  if (ts < moveUntil) w.push('too much movement');
+  else if (ts < jumpUntil) w.push('lighting is changing');
+  if (dark) w.push('not enough light');
+  setWarns(w);
+}
+function setWarns(w) {
+  const key = w.join('|'); if (key === warnKey) return;
+  const added = w.some(t => !warnKey.split('|').includes(t)); warnKey = key;
+  $('warn').innerHTML = w.map(t => `<div class="pill">${t}</div>`).join('');
+  if (added && performance.now() - warnAt > 6000) { warnAt = performance.now(); Snd.warn(); }
+}
+function loop(nowMs) {
+  requestAnimationFrame(loop);
+  if (!$('app').classList.contains('on') || !running) return;
+  if (beat.on && nowMs >= beat.at) {
+    flashAt = nowMs; Snd.beat();
+    const el = $('bpm'); el.classList.remove('beat'); void el.offsetWidth; el.classList.add('beat');
+    beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
+  }
+  drawTimeline(nowMs); flashFace(nowMs);
+}
+requestAnimationFrame(loop);
+
+function toCsv(list) {
+  const cols = Array.from(new Set(list.flatMap(Object.keys)));
+  return cols.join(',') + '\n' + list.map(r => cols.map(c => r[c] ?? '').join(',')).join('\n');
+}
+function download(name, list) {
+  if (!list.length) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(list)], { type: 'text/csv' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* kick off the boot sequence when the page loads */
+runBoot();
 })();
 </script>
 </body>
