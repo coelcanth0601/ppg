@@ -55,6 +55,38 @@
     pointer-events: none;
   }
 
+  /* ── Layout Split ── */
+  #layout {
+    position: absolute; inset: 0;
+    display: flex; z-index: 2;
+    pointer-events: none;
+    transition: all 0.5s ease;
+  }
+  
+  /* Left side for UI */
+  #ui-container {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto;
+    transition: all 0.5s ease;
+  }
+  
+  /* Right side for Simulation */
+  #sim-container {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s ease, visibility 0.5s;
+  }
+  #sim-container.on { opacity: 1; visibility: visible; }
+  
+  #sim-canvas {
+    width: 100%; height: 100%;
+    max-width: 600px; max-height: 600px;
+    display: block;
+  }
+
   /* ── Big Play Button (Initial State) ── */
   #play-zone {
     position: absolute; inset: 0;
@@ -121,16 +153,17 @@
   #display {
     position: relative;
     z-index: 2;
-    width: min(480px, 85vw);
+    width: min(420px, 90vw);
     background: rgba(0, 0, 0, 0.4);
     border: 1px solid var(--line);
     padding: 32px;
     opacity: 0;
     transform: translateY(20px);
-    transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s;
+    transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s, margin 0.5s ease;
     pointer-events: auto;
   }
   #app.ui-on #display { opacity: 1; transform: translateY(0); }
+  #app.ui-on #display.sim-active { margin-right: 50%; }
 
   .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: center; position: relative; }
   
@@ -186,6 +219,7 @@
     display: flex; gap: 8px; justify-content: center;
     margin-top: 24px; padding-top: 16px;
     border-top: 1px solid var(--line);
+    flex-wrap: wrap;
   }
   .btn-pill {
     padding: 0 16px; height: 40px;
@@ -237,6 +271,40 @@
     <canvas id="bg-mesh"></canvas>
     <div id="bg-blur"></div>
 
+    <!-- Layout Split -->
+    <div id="layout">
+      <!-- Left Side: UI -->
+      <div id="ui-container">
+        <div id="display">
+          <div class="seg-row">
+            <div class="seg-frame" id="seg-frame">
+              <div class="seg-digit" data-d="0"></div>
+              <div class="seg-digit" data-d="1"></div>
+              <div class="seg-digit" data-d="2"></div>
+            </div>
+            <div class="seg-unit" id="seg-label">bpm<span id="seg-pm" class="seg-pm low">±--</span></div>
+          </div>
+
+          <div id="hrv-row">
+            <span class="lbl">HRV</span>
+            <span id="hrv-val">— <small>ms</small></span>
+          </div>
+
+          <div class="inline-controls">
+            <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
+            <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
+            <button class="btn-pill" id="btn-hrv" title="Toggle HRV">HRV</button>
+            <button class="btn-pill" id="btn-sim" title="Toggle Heart Simulation">SIM</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side: Simulation -->
+      <div id="sim-container">
+        <canvas id="sim-canvas"></canvas>
+      </div>
+    </div>
+
     <!-- Play Button (Initial State) -->
     <div id="play-zone">
       <div class="play-btn" id="play-btn">
@@ -247,29 +315,6 @@
     <!-- Error State -->
     <div id="error-state">
       <div id="error-title">System Unsupported</div>
-    </div>
-
-    <!-- Main UI -->
-    <div id="display">
-      <div class="seg-row">
-        <div class="seg-frame" id="seg-frame">
-          <div class="seg-digit" data-d="0"></div>
-          <div class="seg-digit" data-d="1"></div>
-          <div class="seg-digit" data-d="2"></div>
-        </div>
-        <div class="seg-unit" id="seg-label">bpm<span id="seg-pm" class="seg-pm low">±--</span></div>
-      </div>
-
-      <div id="hrv-row">
-        <span class="lbl">HRV</span>
-        <span id="hrv-val">— <small>ms</small></span>
-      </div>
-
-      <div class="inline-controls">
-        <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
-        <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
-        <button class="btn-pill" id="btn-hrv" title="Toggle HRV">HRV</button>
-      </div>
     </div>
 
     <div id="standby">
@@ -558,7 +603,6 @@ const Snd = (() => {
       tone(660, 0.15, 0.15, 520, 0.32, 'square');
     },
     error() {
-      // 4-second deep, depressing bass drop
       tone(120, 4.0, 0.8, 20, 0, 'sine');
       tone(90, 4.0, 0.6, 15, 0.1, 'sine');
       tone(60, 4.0, 0.4, 10, 0.2, 'sine');
@@ -617,10 +661,15 @@ let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden =
 let displayHRV = false;
 let isLoading = false;
 let beat = { on: false, at: 0, per: 800 };
+let beatPhase = 0; // 0 to 1 phase of the current heartbeat
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
 // Continuous background animation state
 let bgPulse = 0;
+
+// Simulation state
+let simActive = false;
+const simCanvas = $('sim-canvas'), simCtx = simCanvas.getContext('2d');
 
 function buildMesh() {
   const c = bgCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -647,13 +696,15 @@ function buildMesh() {
     }
   }
 }
-addEventListener('resize', buildMesh);
+addEventListener('resize', () => {
+  buildMesh();
+  resizeSim();
+});
 
 function drawMesh(nowMs) {
   const c = bgCtx, W = meshState.W, H = meshState.H;
   c.clearRect(0, 0, W, H);
 
-  // Continuous idle pulsing even when not measuring
   bgPulse += 0.02;
   const idlePulse = (Math.sin(bgPulse) + 1) * 0.5;
 
@@ -668,7 +719,6 @@ function drawMesh(nowMs) {
     let r = meshState.baseR;
     let a = d.baseAlpha;
     
-    // Always-on idle breathing
     r += idlePulse * 0.5;
     a += idlePulse * 0.05;
 
@@ -707,7 +757,241 @@ function drawMesh(nowMs) {
   }
 }
 
-// Continuous global loop for background and beats
+/* ═══════════════════════════════════════════════
+   HEART SIMULATION
+   ═══════════════════════════════════════════════ */
+function resizeSim() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = simCanvas.clientWidth, h = simCanvas.clientHeight;
+  simCanvas.width = w * dpr;
+  simCanvas.height = h * dpr;
+  simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function drawSim(nowMs) {
+  if (!simActive) return;
+  const W = simCanvas.clientWidth, H = simCanvas.clientHeight;
+  if (!W || !H) return;
+  const c = simCtx;
+  c.clearRect(0, 0, W, H);
+  
+  const cx = W / 2, cy = H / 2;
+  const scale = Math.min(W, H) / 400;
+  
+  // Heartbeat phase
+  let contract = 0;
+  if (beat.on) {
+    const timeSinceBeat = nowMs - beat.at;
+    const phase = timeSinceBeat / beat.per;
+    // Systole (contraction) from 0 to 0.3, diastole (relaxation) from 0.3 to 1
+    if (phase >= 0 && phase < 0.3) {
+      contract = Math.sin((phase / 0.3) * Math.PI); // smooth pulse
+    }
+  }
+  
+  // Draw the heart
+  drawHeart(c, cx, cy, scale, contract);
+  
+  // Draw blood flow particles
+  drawBloodFlow(c, cx, cy, scale, contract, nowMs);
+}
+
+function drawHeart(c, cx, cy, scale, contract) {
+  // Vena Cava (blue) - top left
+  c.beginPath();
+  c.moveTo(cx - 40 * scale, cy - 120 * scale);
+  c.lineTo(cx - 40 * scale, cy - 60 * scale);
+  c.strokeStyle = '#3b82f6';
+  c.lineWidth = 12 * scale;
+  c.lineCap = 'round';
+  c.stroke();
+
+  // Aorta (red) - top right
+  c.beginPath();
+  c.moveTo(cx + 40 * scale, cy - 120 * scale);
+  c.lineTo(cx + 40 * scale, cy - 60 * scale);
+  c.strokeStyle = '#ef4444';
+  c.lineWidth = 12 * scale;
+  c.stroke();
+
+  // Right Atrium (blue)
+  c.beginPath();
+  c.ellipse(cx - 40 * scale, cy - 40 * scale, 30 * scale * (1 + contract * 0.1), 30 * scale * (1 + contract * 0.1), 0, 0, Math.PI * 2);
+  c.fillStyle = '#1e3a8a';
+  c.fill();
+  c.strokeStyle = '#3b82f6';
+  c.lineWidth = 2 * scale;
+  c.stroke();
+
+  // Left Atrium (red)
+  c.beginPath();
+  c.ellipse(cx + 40 * scale, cy - 40 * scale, 30 * scale * (1 + contract * 0.1), 30 * scale * (1 + contract * 0.1), 0, 0, Math.PI * 2);
+  c.fillStyle = '#991b1b';
+  c.fill();
+  c.strokeStyle = '#ef4444';
+  c.lineWidth = 2 * scale;
+  c.stroke();
+
+  // Right Ventricle (blue)
+  c.beginPath();
+  c.ellipse(cx - 40 * scale, cy + 40 * scale, 40 * scale * (1 - contract * 0.3), 50 * scale * (1 - contract * 0.3), 0, 0, Math.PI * 2);
+  c.fillStyle = '#1e3a8a';
+  c.fill();
+  c.strokeStyle = '#3b82f6';
+  c.lineWidth = 2 * scale;
+  c.stroke();
+
+  // Left Ventricle (red) - larger and thicker
+  c.beginPath();
+  c.ellipse(cx + 40 * scale, cy + 40 * scale, 45 * scale * (1 - contract * 0.3), 55 * scale * (1 - contract * 0.3), 0, 0, Math.PI * 2);
+  c.fillStyle = '#991b1b';
+  c.fill();
+  c.strokeStyle = '#ef4444';
+  c.lineWidth = 3 * scale;
+  c.stroke();
+  
+  // Septum
+  c.beginPath();
+  c.moveTo(cx, cy - 10 * scale);
+  c.lineTo(cx, cy + 90 * scale);
+  c.strokeStyle = '#444';
+  c.lineWidth = 4 * scale;
+  c.stroke();
+  
+  // Valves (colored rectangles that close during contraction)
+  const valveAlpha = 1 - contract * 0.8;
+  
+  // Tricuspid valve
+  c.beginPath();
+  c.moveTo(cx - 40 * scale, cy - 5 * scale);
+  c.lineTo(cx - 10 * scale, cy - 5 * scale);
+  c.strokeStyle = `rgba(59, 130, 246, ${valveAlpha})`;
+  c.lineWidth = 4 * scale;
+  c.stroke();
+  
+  // Mitral valve
+  c.beginPath();
+  c.moveTo(cx + 10 * scale, cy - 5 * scale);
+  c.lineTo(cx + 40 * scale, cy - 5 * scale);
+  c.strokeStyle = `rgba(239, 68, 68, ${valveAlpha})`;
+  c.lineWidth = 4 * scale;
+  c.stroke();
+  
+  // Pulmonic valve
+  c.beginPath();
+  c.moveTo(cx - 40 * scale, cy - 70 * scale);
+  c.lineTo(cx - 40 * scale, cy - 90 * scale);
+  c.strokeStyle = `rgba(59, 130, 246, ${valveAlpha})`;
+  c.lineWidth = 4 * scale;
+  c.stroke();
+  
+  // Aortic valve
+  c.beginPath();
+  c.moveTo(cx + 40 * scale, cy - 70 * scale);
+  c.lineTo(cx + 40 * scale, cy - 90 * scale);
+  c.strokeStyle = `rgba(239, 68, 68, ${valveAlpha})`;
+  c.lineWidth = 4 * scale;
+  c.stroke();
+}
+
+// Blood particles flow
+const bloodParticles = [];
+
+function initBloodParticles() {
+  bloodParticles.length = 0;
+  // Blue particles (deoxygenated) - from body to lungs
+  for (let i = 0; i < 20; i++) {
+    bloodParticles.push({
+      type: 'blue',
+      progress: Math.random(),
+      speed: 0.005 + Math.random() * 0.01,
+      offset: Math.random() * Math.PI * 2,
+      radius: 3 + Math.random() * 3
+    });
+  }
+  // Red particles (oxygenated) - from lungs to body
+  for (let i = 0; i < 20; i++) {
+    bloodParticles.push({
+      type: 'red',
+      progress: Math.random(),
+      speed: 0.005 + Math.random() * 0.01,
+      offset: Math.random() * Math.PI * 2,
+      radius: 3 + Math.random() * 3
+    });
+  }
+}
+initBloodParticles();
+
+function drawBloodFlow(c, cx, cy, scale, contract, nowMs) {
+  for (const p of bloodParticles) {
+    p.progress += p.speed * (1 + contract);
+    if (p.progress > 1) p.progress = 0;
+    
+    const t = p.progress;
+    let x, y;
+    
+    if (p.type === 'blue') {
+      // From body (bottom left) -> right atrium -> right ventricle -> lungs (top left)
+      if (t < 0.3) {
+        // Body to right atrium
+        const a = t / 0.3;
+        x = cx - 120 * scale + (80 * scale) * a;
+        y = cy + 150 * scale - (190 * scale) * a;
+      } else if (t < 0.5) {
+        // Right atrium to right ventricle
+        const a = (t - 0.3) / 0.2;
+        x = cx - 40 * scale;
+        y = cy - 40 * scale + (80 * scale) * a;
+      } else if (t < 0.8) {
+        // Right ventricle to lungs
+        const a = (t - 0.5) / 0.3;
+        x = cx - 40 * scale - Math.sin(a * Math.PI) * 40 * scale;
+        y = cy + 40 * scale - (160 * scale) * a;
+      } else {
+        // Lungs to left atrium (hidden-ish, but continues)
+        const a = (t - 0.8) / 0.2;
+        x = cx - 40 * scale + (80 * scale) * a;
+        y = cy - 120 * scale + (80 * scale) * a;
+      }
+      
+      c.fillStyle = `rgba(59, 130, 246, ${0.6 + contract * 0.4})`;
+    } else {
+      // From lungs (top right) -> left atrium -> left ventricle -> body (bottom right)
+      if (t < 0.3) {
+        // Lungs to left atrium
+        const a = t / 0.3;
+        x = cx + 120 * scale - (80 * scale) * a;
+        y = cy - 150 * scale + (110 * scale) * a;
+      } else if (t < 0.5) {
+        // Left atrium to left ventricle
+        const a = (t - 0.3) / 0.2;
+        x = cx + 40 * scale;
+        y = cy - 40 * scale + (80 * scale) * a;
+      } else if (t < 0.8) {
+        // Left ventricle to body
+        const a = (t - 0.5) / 0.3;
+        x = cx + 40 * scale + Math.sin(a * Math.PI) * 40 * scale;
+        y = cy + 40 * scale + (160 * scale) * a;
+      } else {
+        // Body back to right atrium (hidden-ish)
+        const a = (t - 0.8) / 0.2;
+        x = cx + 120 * scale - (160 * scale) * a;
+        y = cy + 200 * scale - (240 * scale) * a;
+      }
+      
+      c.fillStyle = `rgba(239, 68, 68, ${0.6 + contract * 0.4})`;
+    }
+    
+    const wobble = Math.sin(nowMs * 0.005 + p.offset) * 3 * scale;
+    c.beginPath();
+    c.arc(x + wobble, y, p.radius * scale * (1 + contract * 0.2), 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   MAIN LOOP
+   ═══════════════════════════════════════════════ */
 let loopLast = 0;
 function loop(nowMs) {
   requestAnimationFrame(loop);
@@ -716,33 +1000,35 @@ function loop(nowMs) {
   
   const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
   
-  // Always animate background
   drawMesh(nowMs);
 
-  if (!running) return;
+  if (running) {
+    if (beat.on) {
+      meshState.pulsePhase += dt / (beat.per / 1000);
+      if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
+    }
 
-  // Advance pulse phase based on current beat interval
-  if (beat.on) {
-    meshState.pulsePhase += dt / (beat.per / 1000);
-    if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
-  }
+    if (meshState.lightAmp > 0.01) meshState.lightPhase += dt * 1.6;
 
-  if (meshState.lightAmp > 0.01) meshState.lightPhase += dt * 1.6;
-
-  // Trigger beat sound & visual
-  if (!isLoading && beat.on && nowMs >= beat.at) {
-    const hasNumber = document.querySelector('.seg-digit.on') !== null;
-    Snd.beat();
-    if (curBpm >= 100 && hasNumber) Snd.alarm();
+    if (!isLoading && beat.on && nowMs >= beat.at) {
+      const hasNumber = document.querySelector('.seg-digit.on') !== null;
+      Snd.beat();
+      if (curBpm >= 100 && hasNumber) Snd.alarm();
+      
+      beat.at += beat.per;
+      if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
+    }
     
-    // Loop the beat continuously
-    beat.at += beat.per;
-    if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
+    if (simActive) {
+      drawSim(nowMs);
+    }
   }
 }
 requestAnimationFrame(loop);
 
-// Show play button after a 2s delay
+/* ═══════════════════════════════════════════════
+   UI CONTROLS
+   ═══════════════════════════════════════════════ */
 setTimeout(() => {
   $('app').classList.add('on');
   buildMesh();
@@ -772,6 +1058,7 @@ function startApp(stream, det) {
   $('btn-stop').disabled = false;
   $('btn-sound').disabled = false;
   $('btn-hrv').disabled = false;
+  $('btn-sim').disabled = false;
   $('standby').classList.remove('on');
   
   startLoading();
@@ -785,7 +1072,6 @@ function startLoading() {
   updateSegDisplay(null);
   Snd.loading();
   
-  // Start an artificial beat so the background pulses during load
   if (!beat.on) {
     beat.on = true;
     beat.per = 800;
@@ -800,7 +1086,6 @@ function startLoading() {
 }
 
 $('play-btn').onclick = async () => {
-  // Unlock audio
   const A = window.AudioContext || window.webkitAudioContext;
   if (A) { const tmp = new A(); tmp.resume(); }
   Snd.start();
@@ -817,14 +1102,12 @@ $('play-btn').onclick = async () => {
     videoEl.srcObject = stream;
     try { await videoEl.play(); } catch (e) {}
     
-    // Wait for video to have dimensions
     await new Promise(resolve => {
       if (videoEl.videoWidth > 0) return resolve();
       const check = () => { if (videoEl.videoWidth > 0) resolve(); else setTimeout(check, 50); };
       check();
     });
     
-    // Check conditions
     const track = stream.getVideoTracks()[0];
     const st = track.getSettings ? track.getSettings() : {};
     const width = st.width || videoEl.videoWidth || 640;
@@ -1080,7 +1363,6 @@ function planFromBeats(bpm) {
   const k = Math.max(1, Math.ceil((tr + 0.15 - last) / per));
   const newAt = performance.now() + (last + k * per - tr) * 1000;
   
-  // Only update if the new time is meaningfully different
   if (!beat.on || Math.abs(newAt - beat.at) > 50 || Math.abs(per * 1000 - beat.per) > 50) {
     beat.per = per * 1000;
     beat.at = newAt;
@@ -1161,12 +1443,16 @@ $('btn-stop').onclick = () => {
   resetSignal();
   cur = null;
   beat.on = false;
+  simActive = false;
+  $('sim-container').classList.remove('on');
+  $('display').classList.remove('sim-active');
   $('app').classList.remove('ui-on');
   $('standby').classList.add('on');
   setTimeout(() => Snd.standby(), 400);
   $('btn-stop').disabled = true;
   $('btn-sound').disabled = true;
   $('btn-hrv').disabled = true;
+  $('btn-sim').disabled = true;
 };
 $('btn-wake').onclick = () => {
   Snd.wake();
@@ -1186,6 +1472,16 @@ $('btn-hrv').onclick = () => {
   $('hrv-row').classList.toggle('on', displayHRV);
   $('btn-hrv').classList.toggle('active', displayHRV);
   updateDisplayMode();
+};
+$('btn-sim').onclick = () => {
+  Snd.tick();
+  simActive = !simActive;
+  $('btn-sim').classList.toggle('active', simActive);
+  $('sim-container').classList.toggle('on', simActive);
+  $('display').classList.toggle('sim-active', simActive);
+  if (simActive) {
+    setTimeout(resizeSim, 50);
+  }
 };
 
 // Start the initial phase on load
