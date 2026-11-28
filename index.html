@@ -6,15 +6,18 @@
 <title>rPPG</title>
 <style>
   :root {
-    --bg: #0b0c0e;
-    --line: #22262c;
+    --bg: #08090b;
+    --panel: #0c0e11;
+    --line: #1a1e24;
     --text: #e8e6e1;
-    --dim: #767b84;
+    --dim: #6b717a;
     --accent: #e5484d;
+    --accent2: #ff7a5c;
     --ok: #46a758;
     --warn: #ffb224;
     --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --seg: 'Courier New', monospace;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -23,315 +26,409 @@
     font-family: var(--font); font-size: 14px; line-height: 1.5;
     overflow: hidden;
   }
-  button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; border: none; background: none; }
 
-  /* ── boot: one ECG line, one action line, no boxes ── */
-  #boot {
+  /* ═══════════════════════════════════════════
+     STARTUP — full-screen, dramatic
+     ═══════════════════════════════════════════ */
+  #startup {
     position: fixed; inset: 0; z-index: 100;
     display: grid; grid-template-rows: 1fr auto 1fr;
     align-items: center; justify-items: center;
     background: var(--bg);
-    transition: opacity .4s ease, visibility .4s;
+    transition: opacity .8s ease, visibility .8s;
   }
-  #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-  .boot-mid {
-    width: min(720px, 88vw);
+  #startup.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+  .startup-mid {
+    width: min(820px, 90vw);
     display: flex; flex-direction: column;
   }
-  .ecg-wrap {
+  .ecg-stage {
     position: relative;
-    width: 100%; height: 140px;
+    width: 100%; height: 180px;
     border-bottom: 1px solid var(--line);
+    overflow: hidden;
   }
-  .ecg-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .ecg-base { fill: none; stroke: #1c1f24; stroke-width: 2; }
+  .ecg-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ecg-base { fill: none; stroke: #14171c; stroke-width: 2; }
   .ecg-live {
     fill: none; stroke: var(--accent); stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round;
     stroke-dasharray: 1; stroke-dashoffset: 1;
-    transition: stroke .3s;
+    transition: stroke .4s;
+    filter: drop-shadow(0 0 6px rgba(229,72,77,.45));
   }
-  .ecg-head {
-    fill: var(--accent);
-    transition: fill .3s;
-  }
-  .ecg-wrap.bad .ecg-live { stroke: var(--accent); }
-  .ecg-wrap.bad .ecg-head { fill: var(--accent); }
-  .ecg-wrap.ok .ecg-live { stroke: var(--ok); }
-  .ecg-wrap.ok .ecg-head { fill: var(--ok); }
+  .ecg-head { fill: var(--accent); filter: drop-shadow(0 0 8px var(--accent)); transition: fill .4s; }
+  .ecg-stage.bad .ecg-live { stroke: var(--accent); }
+  .ecg-stage.bad .ecg-head { fill: var(--accent); }
+  .ecg-stage.ok .ecg-live { stroke: var(--ok); filter: drop-shadow(0 0 6px rgba(70,167,88,.4)); }
+  .ecg-stage.ok .ecg-head { fill: var(--ok); filter: drop-shadow(0 0 8px var(--ok)); }
 
-  .action {
+  .startup-action {
     display: flex; align-items: baseline; justify-content: space-between;
-    gap: 16px; padding: 14px 0 0;
-    min-height: 44px;
+    gap: 16px; padding: 18px 0 0;
+    min-height: 48px;
   }
-  .action-label {
-    font-size: 14px; color: var(--text);
-    letter-spacing: -.005em;
-  }
-  .action-label .dots::after {
+  .startup-label { font-size: 15px; color: var(--text); letter-spacing: -.005em; }
+  .startup-label .dots::after {
     content: ""; display: inline-block; width: 1.4em; text-align: left;
     animation: dots 1.2s steps(4) infinite;
   }
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } 100% { content: ""; } }
-  .action-value {
-    font-family: var(--mono); font-size: 12px; color: var(--dim);
-    white-space: nowrap;
-  }
-  .action-value.ok { color: var(--ok); }
-  .action-value.warn { color: var(--warn); }
-  .action-value.bad { color: var(--accent); }
+  .startup-value { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .startup-value.ok { color: var(--ok); }
+  .startup-value.warn { color: var(--warn); }
+  .startup-value.bad { color: var(--accent); }
 
-  .grade-row {
+  .startup-grade {
     display: flex; align-items: baseline; justify-content: space-between;
     padding: 14px 0 0; margin-top: 4px;
     border-top: 1px solid var(--line);
-    opacity: 0; transition: opacity .3s;
+    opacity: 0; transition: opacity .4s;
   }
-  .grade-row.on { opacity: 1; }
-  .grade-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); }
-  .grade-row .grade { font-family: var(--mono); font-size: 18px; font-weight: 600; letter-spacing: .12em; }
-  .grade-row .grade.ok { color: var(--ok); }
-  .grade-row .grade.warn { color: var(--warn); }
-  .grade-row .grade.bad { color: var(--accent); }
+  .startup-grade.on { opacity: 1; }
+  .startup-grade .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); }
+  .startup-grade .grade { font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: .14em; }
+  .startup-grade .grade.ok { color: var(--ok); }
+  .startup-grade .grade.warn { color: var(--warn); }
+  .startup-grade .grade.bad { color: var(--accent); }
 
-  .fixes {
+  .startup-fixes {
     margin-top: 18px; padding-top: 16px;
     border-top: 1px solid var(--line);
     font-size: 13px; color: var(--dim);
-    opacity: 0; transition: opacity .3s;
+    opacity: 0; transition: opacity .4s;
   }
-  .fixes.on { opacity: 1; }
-  .fixes strong {
+  .startup-fixes.on { opacity: 1; }
+  .startup-fixes strong {
     display: block; color: var(--warn); font-weight: 600;
-    text-transform: uppercase; letter-spacing: .12em; font-size: 11px; margin-bottom: 8px;
+    text-transform: uppercase; letter-spacing: .14em; font-size: 11px; margin-bottom: 8px;
   }
-  .fixes ul { margin: 0; padding: 0; list-style: none; }
-  .fixes li { padding: 4px 0 4px 16px; position: relative; }
-  .fixes li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
+  .startup-fixes ul { margin: 0; padding: 0; list-style: none; }
+  .startup-fixes li { padding: 4px 0 4px 16px; position: relative; }
+  .startup-fixes li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
 
-  .boot-actions {
-    display: flex; gap: 24px; margin-top: 24px; padding-top: 16px;
+  .startup-actions {
+    display: flex; gap: 28px; margin-top: 26px; padding-top: 16px;
     border-top: 1px solid var(--line);
-    opacity: 0; transition: opacity .3s;
+    opacity: 0; transition: opacity .4s;
   }
-  .boot-actions.on { opacity: 1; }
-  .boot-actions button {
-    padding: 0; background: none; border: none;
-    font-size: 13px; font-weight: 500; letter-spacing: .02em;
-    color: var(--text);
-    border-bottom: 1px solid transparent;
+  .startup-actions.on { opacity: 1; }
+  .startup-actions button {
+    padding: 0 0 2px; font-size: 13px; font-weight: 500; letter-spacing: .02em;
+    color: var(--text); border-bottom: 1px solid transparent;
     transition: border-color .15s, color .15s;
   }
-  .boot-actions button:hover:not(:disabled) { border-bottom-color: var(--text); }
-  .boot-actions button.primary { color: var(--accent); }
-  .boot-actions button.primary:hover:not(:disabled) { border-bottom-color: var(--accent); }
-  .boot-actions button:disabled { color: var(--dim); cursor: default; }
+  .startup-actions button:hover:not(:disabled) { border-bottom-color: var(--text); }
+  .startup-actions button.primary { color: var(--accent); }
+  .startup-actions button.primary:hover:not(:disabled) { border-bottom-color: var(--accent); }
+  .startup-actions button:disabled { color: var(--dim); cursor: default; }
 
-  /* ── app ──────────────────────────────────────── */
+  /* ═══════════════════════════════════════════
+     APP SHELL
+     ═══════════════════════════════════════════ */
   #app {
     position: fixed; inset: 0;
-    display: grid; grid-template-rows: 40px 1fr 48px;
-    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+    display: grid; grid-template-rows: 1fr;
+    opacity: 0; visibility: hidden; transition: opacity .8s, visibility .8s;
   }
   #app.on { opacity: 1; visibility: visible; }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 20px;
-    border-bottom: 1px solid var(--line);
-    font-size: 12px;
-  }
-  .status { display: flex; align-items: center; gap: 8px; color: var(--dim); }
-  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
-  .status.live .status-dot { background: var(--accent); }
-  .status.live { color: var(--text); }
-  header .meta { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 
-  main {
-    display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
-    gap: 20px; padding: 20px; min-height: 0; overflow: hidden;
-  }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
-
-  .cam-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  .cam-wrap {
-    position: relative; flex: 1; min-height: 0;
-    border: 1px solid var(--line);
+  #stage {
+    position: relative; width: 100%; height: 100%;
     overflow: hidden;
+  }
+  #mesh {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: block;
+    transition: transform 1.4s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease;
+  }
+  #mesh.center { transform: translateX(0) scale(1); }
+  #mesh.right  { transform: translateX(28%) scale(.92); }
+
+  #display {
+    position: absolute;
+    top: 50%; left: 34%; transform: translateY(-50%);
+    width: min(560px, 44vw);
+    opacity: 0;
+    transition: opacity 1s ease .8s, transform 1s cubic-bezier(.2,.8,.2,1) .8s;
+    pointer-events: none;
+  }
+  #display.on { opacity: 1; transform: translateY(-50%) translateX(0); }
+
+  /* ── 7-segment BPM ──────────────────────── */
+  .seg-row {
+    display: flex; align-items: flex-end; gap: 18px;
+  }
+  .seg-frame {
+    display: flex; gap: 6px;
+    padding: 14px 18px;
+    background: rgba(229,72,77,.04);
+    border: 1px solid rgba(229,72,77,.18);
+    box-shadow: inset 0 0 40px rgba(229,72,77,.08);
+  }
+  .seg-digit {
+    width: 52px; height: 96px;
+    position: relative;
+    opacity: .12;
+    transition: opacity .15s;
+  }
+  .seg-digit.on { opacity: 1; }
+  .seg-digit svg { width: 100%; height: 100%; display: block; }
+  .seg-digit path {
+    fill: var(--accent);
+    transition: fill .2s;
+  }
+  .seg-digit.path-ghost path { fill: #2a0a0c; opacity: 1; }
+  .seg-unit {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
+    color: var(--dim); text-transform: uppercase; padding-bottom: 8px;
+  }
+  .seg-unit small {
+    display: block; font-size: 10px; color: var(--dim); margin-top: 4px;
+    letter-spacing: .12em;
+  }
+  .seg-pm {
+    font-family: var(--mono); font-size: 13px; color: var(--dim);
+    margin-left: 4px; padding-bottom: 8px;
+    min-width: 48px;
+  }
+  .seg-pm.low { opacity: .3; }
+
+  /* ── ECG trace ──────────────────────────── */
+  .ecg {
+    margin-top: 22px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.012);
+    padding: 10px 12px;
+    position: relative;
+  }
+  .ecg-head-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--dim); margin-bottom: 6px;
+  }
+  .ecg-head-row .live {
+    color: var(--accent);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .ecg-head-row .live::before {
+    content: ""; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  #ecg-svg {
+    display: block; width: 100%; height: 160px;
+    background:
+      repeating-linear-gradient(0deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px),
+      repeating-linear-gradient(90deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px);
+  }
+  #ecg-trace { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #ecg-grid { fill: none; stroke: rgba(255,255,255,.04); stroke-width: 1; }
+  #ecg-blip { fill: var(--accent); }
+
+  /* ── status grid (warnings + HRV) ────────── */
+  .status-grid {
+    margin-top: 18px;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .status-cell {
+    background: var(--bg);
+    padding: 12px 14px;
+  }
+  .status-cell .lbl {
+    font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--dim); margin-bottom: 6px;
+  }
+  .status-cell .val {
+    font-family: var(--mono); font-size: 20px; color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .status-cell .val.dim { color: var(--dim); }
+  .status-cell .val small { font-size: 11px; color: var(--dim); margin-left: 4px; }
+  #warn-val { font-size: 12px; color: var(--warn); line-height: 1.4; }
+  #warn-val:empty::before { content: "none"; color: var(--ok); font-family: var(--mono); font-size: 11px; letter-spacing: .1em; }
+  #warn-val .w {
+    display: block; padding: 2px 0;
+  }
+  #warn-val .w::before { content: "▸ "; color: var(--warn); }
+
+  /* ── controls ───────────────────────────── */
+  .controls {
+    position: absolute; bottom: 24px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 2px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    opacity: 0; transition: opacity .6s ease 1s;
+  }
+  #display.on ~ .controls, .controls.on { opacity: 1; }
+  .controls button {
+    padding: 10px 22px;
+    font-size: 12px; font-weight: 500; letter-spacing: .04em;
+    background: var(--bg); color: var(--text);
+    transition: background .15s, color .15s;
+  }
+  .controls button:hover:not(:disabled) { background: #14171c; }
+  .controls button.primary { color: var(--accent); }
+  .controls button:disabled { color: var(--dim); cursor: default; }
+
+  .credit {
+    position: absolute; bottom: 8px; right: 12px;
+    font-size: 10px; color: var(--dim);
+    font-family: var(--mono); letter-spacing: .06em;
+  }
+
+  /* ── standby overlay ────────────────────── */
+  #standby {
+    position: absolute; inset: 0;
     display: grid; place-items: center;
-    background: var(--bg);
+    background: rgba(8,9,11,.88);
+    backdrop-filter: blur(2px);
+    opacity: 0; visibility: hidden;
+    transition: opacity .5s, visibility .5s;
+    z-index: 10;
   }
-  #face { display: block; }
-  #flash {
-    position: absolute; pointer-events: none; opacity: 0;
-    background: rgba(229,72,77,.5);
-    mix-blend-mode: screen;
-  }
-  .cam-empty {
-    position: absolute; inset: 0; display: grid; place-items: center;
-    color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
-    background: var(--bg);
-  }
-  .warns { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
-  .pill {
-    padding: 3px 9px; font-size: 11px;
-    color: var(--warn);
-    border: 1px solid var(--warn);
+  #standby.on { opacity: 1; visibility: visible; }
+  .standby-inner {
+    text-align: center;
     font-family: var(--mono);
   }
-
-  .read-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  .hero { padding: 20px 0; border-bottom: 1px solid var(--line); }
-  .hero-label {
-    font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
-    color: var(--dim); margin-bottom: 4px;
+  .standby-line {
+    width: 200px; height: 1px;
+    background: var(--line);
+    margin: 0 auto 20px;
+    position: relative; overflow: hidden;
   }
-  .bpm-row { display: flex; align-items: baseline; gap: 10px; }
-  #bpm {
-    font-size: clamp(64px, 10vw, 108px); font-weight: 500;
-    line-height: .9; letter-spacing: -.03em;
-    font-variant-numeric: tabular-nums;
-    color: var(--text); transition: color .3s;
+  .standby-line::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: sweep 2.4s linear infinite;
   }
-  #bpm.beat { animation: beat .22s ease-out; }
-  .hero.low #bpm { color: var(--dim); }
-  #pm { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; font-family: var(--mono); }
-  .quality {
-    margin-top: 12px; height: 2px; width: 100%;
-    background: var(--line); overflow: hidden;
+  @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+  .standby-text {
+    font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+    color: var(--dim);
   }
-  #qbar { height: 100%; width: 0; background: var(--accent); transition: width .5s, background .3s; }
-  .hrv-row {
-    display: flex; align-items: baseline; gap: 8px;
-    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+  .standby-hint {
+    margin-top: 12px; font-size: 11px; color: var(--dim);
+    letter-spacing: .06em;
   }
-  .hrv-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); }
-  #rmssd { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .hrv-row .unit { font-size: 12px; color: var(--dim); font-family: var(--mono); }
-  .hrv-row.low #rmssd { color: var(--dim); }
-
-  .tl-wrap {
-    flex: 1; min-height: 120px;
-    border: 1px solid var(--line);
-    padding: 10px 12px;
-    display: flex; flex-direction: column; gap: 6px;
-  }
-  .tl-label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); }
-  #tl { flex: 1; width: 100%; min-height: 0; display: block; }
-
-  footer {
-    display: flex; align-items: center; gap: 20px;
-    padding: 0 20px; border-top: 1px solid var(--line);
-  }
-  .act {
-    padding: 0; background: none; border: none;
-    font-size: 12px; font-weight: 500; color: var(--text);
-    border-bottom: 1px solid transparent;
-    transition: border-color .15s;
-  }
-  .act:hover:not(:disabled) { border-bottom-color: var(--text); }
-  .act.primary { color: var(--accent); }
-  .act.primary:hover:not(:disabled) { border-bottom-color: var(--accent); }
-  .act:disabled { color: var(--dim); cursor: default; }
-  footer .spacer { flex: 1; }
-  footer .credit { font-size: 11px; color: var(--dim); font-family: var(--mono); }
 
   video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 
-  @keyframes beat { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) {
-    #bpm.beat { animation: none; }
-    .action-label .dots::after { animation: none; content: "..."; }
+    .startup-label .dots::after { animation: none; content: "..."; }
+    #mesh { transition: none; }
   }
 </style>
 </head>
 <body>
 
-<!-- ═══════════════════════════════════════════════════════════
-     STARTUP — one ECG line, one action below it, synced.
-     The ECG line is the progress bar. It draws as steps pass.
-     On failure it stops, turns red, and shows fixes below.
-     ═══════════════════════════════════════════════════════════ -->
-<div id="boot">
+<!-- ════════════════════════════════════════════
+     STARTUP
+     ════════════════════════════════════════════ -->
+<div id="startup">
   <div></div>
-  <div class="boot-mid">
-    <div class="ecg-wrap" id="ecg-wrap">
-      <svg viewBox="0 0 720 140" preserveAspectRatio="none" aria-hidden="true">
-        <!-- flat baseline with 4 heartbeat bursts; the live stroke is
-             revealed left-to-right in step with the boot sequence -->
-        <path class="ecg-base" d="M0,70 L60,70 L72,70 L82,40 L92,100 L102,20 L112,120 L122,70 L140,70 L220,70 L232,70 L242,42 L252,98 L262,24 L272,116 L282,70 L300,70 L380,70 L392,70 L402,40 L412,100 L422,20 L432,120 L442,70 L460,70 L540,70 L552,70 L562,42 L572,98 L582,24 L592,116 L602,70 L620,70 L720,70"/>
-        <path class="ecg-live" id="ecg-live" pathLength="1" d="M0,70 L60,70 L72,70 L82,40 L92,100 L102,20 L112,120 L122,70 L140,70 L220,70 L232,70 L242,42 L252,98 L262,24 L272,116 L282,70 L300,70 L380,70 L392,70 L402,40 L412,100 L422,20 L432,120 L442,70 L460,70 L540,70 L552,70 L562,42 L572,98 L582,24 L592,116 L602,70 L620,70 L720,70"/>
-        <circle class="ecg-head" id="ecg-head" cx="0" cy="70" r="4" opacity="0"/>
+  <div class="startup-mid">
+    <div class="ecg-stage" id="ecg-stage">
+      <svg viewBox="0 0 820 180" preserveAspectRatio="none" aria-hidden="true">
+        <path class="ecg-base" d="M0,90 L70,90 L82,90 L92,58 L102,122 L112,40 L122,140 L132,90 L150,90 L230,90 L242,90 L252,60 L262,120 L272,44 L282,136 L292,90 L310,90 L390,90 L402,90 L412,58 L422,122 L432,40 L442,140 L452,90 L470,90 L550,90 L562,90 L572,60 L582,120 L592,44 L602,136 L612,90 L630,90 L710,90 L722,90 L732,58 L742,122 L752,40 L762,140 L772,90 L790,90 L820,90"/>
+        <path class="ecg-live" id="ecg-live" pathLength="1" d="M0,90 L70,90 L82,90 L92,58 L102,122 L112,40 L122,140 L132,90 L150,90 L230,90 L242,90 L252,60 L262,120 L272,44 L282,136 L292,90 L310,90 L390,90 L402,90 L412,58 L422,122 L432,40 L442,140 L452,90 L470,90 L550,90 L562,90 L572,60 L582,120 L592,44 L602,136 L612,90 L630,90 L710,90 L722,90 L732,58 L742,122 L752,40 L762,140 L772,90 L790,90 L820,90"/>
+        <circle class="ecg-head" id="ecg-head" cx="0" cy="90" r="4" opacity="0"/>
       </svg>
     </div>
 
-    <div class="action">
-      <div class="action-label" id="action-label">
+    <div class="startup-action">
+      <div class="startup-label">
         <span id="action-text">Checking device compatibility</span><span class="dots" id="action-dots"></span>
       </div>
-      <div class="action-value" id="action-value"></div>
+      <div class="startup-value" id="action-value"></div>
     </div>
 
-    <div class="grade-row" id="grade-row">
+    <div class="startup-grade" id="startup-grade">
       <span class="lbl">Rating</span>
       <span class="grade" id="grade">—</span>
     </div>
 
-    <div class="fixes" id="fixes">
+    <div class="startup-fixes" id="startup-fixes">
       <strong>Fix these first</strong>
       <ul id="fix-list"></ul>
     </div>
 
-    <div class="boot-actions" id="boot-actions">
-      <button class="primary" id="boot-go" disabled>Start measuring</button>
-      <button id="boot-retry" hidden>Retry</button>
+    <div class="startup-actions" id="startup-actions">
+      <button class="primary" id="startup-go" disabled>Start measuring</button>
+      <button id="startup-retry" hidden>Retry</button>
     </div>
   </div>
   <div></div>
 </div>
 
-<!-- app -->
+<!-- ════════════════════════════════════════════
+     APP
+     ════════════════════════════════════════════ -->
 <div id="app">
-  <header>
-    <div class="status" id="status"><span class="status-dot"></span><span id="status-text">idle</span></div>
-    <div class="meta" id="meta"></div>
-  </header>
-  <main>
-    <div class="cam-col">
-      <div class="cam-wrap">
-        <canvas id="face" width="480" height="560"></canvas>
-        <div id="flash"></div>
-        <div class="cam-empty" id="cam-empty">camera off</div>
-      </div>
-      <div class="warns" id="warn"></div>
-    </div>
-    <div class="read-col">
-      <div class="hero low" id="hero">
-        <div class="hero-label">Heart rate</div>
-        <div class="bpm-row">
-          <div id="bpm">—</div>
-          <div id="pm"></div>
+  <div id="stage">
+    <canvas id="mesh"></canvas>
+
+    <div id="display">
+      <div class="seg-row">
+        <div class="seg-frame" id="seg-frame">
+          <div class="seg-digit" data-d="0"></div>
+          <div class="seg-digit" data-d="1"></div>
+          <div class="seg-digit" data-d="2"></div>
         </div>
-        <div class="quality"><div id="qbar"></div></div>
-        <div class="hrv-row low" id="hrv">
-          <span class="lbl">HRV</span>
-          <span id="rmssd">—</span>
-          <span class="unit">ms</span>
+        <div class="seg-unit">bpm<small id="seg-pm" class="seg-pm low">±--</small></div>
+      </div>
+
+      <div class="ecg">
+        <div class="ecg-head-row">
+          <span>pulse</span>
+          <span class="live" id="ecg-live-label">live</span>
+        </div>
+        <svg id="ecg-svg" viewBox="0 0 600 160" preserveAspectRatio="none">
+          <g id="ecg-grid"></g>
+          <path id="ecg-trace"></path>
+          <circle id="ecg-blip" r="3" opacity="0"/>
+        </svg>
+      </div>
+
+      <div class="status-grid">
+        <div class="status-cell">
+          <div class="lbl">HRV</div>
+          <div class="val" id="hrv-val">— <small>ms</small></div>
+        </div>
+        <div class="status-cell">
+          <div class="lbl">Signal</div>
+          <div class="val" id="q-val" style="font-size:12px"><div id="qbar" style="height:2px;background:var(--accent);width:0;transition:width .4s"></div></div>
+        </div>
+        <div class="status-cell" style="grid-column:1/-1">
+          <div class="lbl">Warnings</div>
+          <div id="warn-val"></div>
         </div>
       </div>
-      <div class="tl-wrap">
-        <div class="tl-label">Beats — last 20 s</div>
-        <canvas id="tl"></canvas>
+    </div>
+
+    <div id="standby">
+      <div class="standby-inner">
+        <div class="standby-line"></div>
+        <div class="standby-text">standby</div>
+        <div class="standby-hint">camera released</div>
       </div>
     </div>
-  </main>
-  <footer>
-    <button class="act primary" id="btn-start" disabled>Start</button>
-    <button class="act" id="btn-stop" disabled>Stop</button>
-    <button class="act" id="btn-export" disabled>Export CSV</button>
-    <div class="spacer"></div>
-    <span class="credit">Rachit Ranade</span>
-  </footer>
+
+    <div class="controls" id="controls">
+      <button class="primary" id="btn-start">start</button>
+      <button id="btn-stop">stop</button>
+      <button id="btn-export">export</button>
+    </div>
+
+    <div class="credit">Rachit Ranade</div>
+  </div>
 </div>
 
 <video id="video" playsinline muted></video>
@@ -341,8 +438,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 
-if (matchMedia('(pointer: coarse)').matches || innerWidth < 720) {
-  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#767b84;font:13px system-ui;text-align:center;padding:24px">This demo needs a desktop browser with a webcam.</div>';
+if (matchMedia('(pointer: coarse)').matches || innerWidth < 900) {
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#6b717a;font:13px system-ui;text-align:center;padding:24px">This demo needs a desktop browser with a webcam.</div>';
   return;
 }
 
@@ -580,27 +677,23 @@ const Snd = (() => {
   return { beat: () => tone(82, 0.15, 0.13, 46), warn: () => tone(520, 0.12, 0.035), ok: () => tone(660, 0.2, 0.05), bad: () => tone(180, 0.25, 0.05, 90) };
 })();
 
-/* ═══════════════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════
    BOOT
-   One ECG line is the progress bar. Each step advances the
-   stroke a quarter of the way and updates the action line.
-   Failure: stroke stops, turns red, fixes appear.
-   ═══════════════════════════════════════════════════════════ */
-const ecgLive = $('ecg-live'), ecgHead = $('ecg-head'), ecgWrap = $('ecg-wrap');
-const actionText = $('action-text'), actionValue = $('action-value'), actionDots = $('action-dots');
-const gradeRow = $('grade-row'), gradeEl = $('grade'), fixesEl = $('fixes'), fixList = $('fix-list'), bootActions = $('boot-actions');
-const bootGo = $('boot-go'), bootRetry = $('boot-retry');
+   ═══════════════════════════════════════════════ */
+const ecgLive = $('ecg-live'), ecgHead = $('ecg-head'), ecgStage = $('ecg-stage');
+const actionText = $('action-text'), actionValue = $('action-value');
+const startupGrade = $('startup-grade'), gradeEl = $('grade');
+const startupFixes = $('startup-fixes'), fixList = $('fix-list');
+const startupActions = $('startup-actions'), startupGo = $('startup-go'), startupRetry = $('startup-retry');
 
-const STEP = 0.25;               // 4 checks → 25% of the line each
+const STEP = 0.25;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rank = r => r === 'good' ? 2 : r === 'ok' ? 1 : 0;
-
 const bootState = { step: 0, done: false, stream: null, detector: null, ratings: {} };
 
 function setProgress(p) {
   const dash = Math.max(0, 1 - p);
   ecgLive.style.strokeDashoffset = dash;
-  // move the head dot along the path
   if (p <= 0) { ecgHead.setAttribute('opacity', '0'); return; }
   ecgHead.setAttribute('opacity', '1');
   const total = ecgLive.getTotalLength();
@@ -610,48 +703,43 @@ function setProgress(p) {
 function setAction(text, value, cls) {
   actionText.textContent = text;
   actionValue.textContent = value || '';
-  actionValue.className = 'action-value' + (cls ? ' ' + cls : '');
-  actionDots.style.display = (cls === 'ok' || cls === 'bad') ? 'none' : '';
+  actionValue.className = 'startup-value' + (cls ? ' ' + cls : '');
 }
 function setGrade(grade) {
-  gradeRow.classList.add('on');
+  startupGrade.classList.add('on');
   gradeEl.textContent = grade;
   gradeEl.className = 'grade ' + (grade === 'GOOD' ? 'ok' : grade === 'OK' ? 'warn' : 'bad');
 }
 function showFixes(list) {
   fixList.innerHTML = list.map(t => `<li>${t}</li>`).join('');
-  fixesEl.classList.toggle('on', list.length > 0);
+  startupFixes.classList.toggle('on', list.length > 0);
 }
 function fail(k, value, fixes) {
   setAction(k, value, 'bad');
-  ecgWrap.classList.add('bad');
+  ecgStage.classList.add('bad');
   showFixes(fixes);
-  gradeRow.classList.add('on');
+  startupGrade.classList.add('on');
   gradeEl.textContent = 'BAD';
   gradeEl.className = 'grade bad';
-  bootActions.classList.add('on');
-  bootGo.disabled = true;
-  bootRetry.hidden = false;
+  startupActions.classList.add('on');
+  startupGo.disabled = true;
+  startupRetry.hidden = false;
   bootState.done = true;
   Snd.bad();
 }
 
 async function runBoot() {
-  // reset
   bootState.step = 0; bootState.done = false; bootState.ratings = {};
-  ecgWrap.classList.remove('bad', 'ok');
-  gradeRow.classList.remove('on');
-  gradeEl.textContent = '—';
-  gradeEl.className = 'grade';
-  fixesEl.classList.remove('on');
-  bootActions.classList.remove('on');
-  bootGo.disabled = true;
-  bootRetry.hidden = true;
+  ecgStage.classList.remove('bad', 'ok');
+  startupGrade.classList.remove('on');
+  gradeEl.textContent = '—'; gradeEl.className = 'grade';
+  startupFixes.classList.remove('on');
+  startupActions.classList.remove('on');
+  startupGo.disabled = true; startupRetry.hidden = true;
   setProgress(0);
   setAction('Checking device compatibility', '', '');
   await sleep(200);
 
-  // 1. compatibility
   const hasMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   if (!hasMedia) {
     fail('Device not supported', 'no camera API', [
@@ -660,12 +748,10 @@ async function runBoot() {
     ]);
     return;
   }
-  bootState.step = 1;
-  setProgress(STEP);
+  bootState.step = 1; setProgress(STEP);
   setAction('Device compatible', 'ok', 'ok');
   await sleep(300);
 
-  // 2. camera
   setAction('Requesting camera access', '', '');
   let stream;
   try {
@@ -681,17 +767,14 @@ async function runBoot() {
     return;
   }
   bootState.stream = stream;
-  bootState.step = 2;
-  setProgress(STEP * 2);
+  bootState.step = 2; setProgress(STEP * 2);
   setAction('Camera granted', 'ok', 'ok');
 
-  // hand stream to the real video element and wait for first frame
   const video = $('video');
   video.srcObject = stream;
-  try { await video.play(); } catch (e) { /* user already clicked */ }
+  try { await video.play(); } catch (e) {}
   await waitForVideoFrame(video);
 
-  // 3. face
   setAction('Looking for a face', '', '');
   const detector = await loadDetector();
   bootState.detector = detector;
@@ -710,11 +793,9 @@ async function runBoot() {
     }
     setAction('Face detected', 'ok', 'ok');
   }
-  bootState.step = 3;
-  setProgress(STEP * 3);
+  bootState.step = 3; setProgress(STEP * 3);
   await sleep(200);
 
-  // 4. quality: fps, resolution, luminance
   setAction('Measuring frame rate', '', '');
   const stats = await sampleStreamQuality(stream, video);
   if (!stats) {
@@ -739,8 +820,7 @@ async function runBoot() {
     statsLine,
     worst === 'bad' ? 'bad' : worst === 'ok' ? 'warn' : 'ok'
   );
-  bootState.step = 4;
-  setProgress(1);
+  bootState.step = 4; setProgress(1);
 
   const fixes = [];
   if (lumR === 'bad') fixes.push('Increase light — face a window or a lamp, not a screen.');
@@ -751,18 +831,18 @@ async function runBoot() {
   const grade = worst === 'bad' ? 'BAD' : worst === 'ok' ? 'OK' : 'GOOD';
   setGrade(grade);
 
-  bootActions.classList.add('on');
+  startupActions.classList.add('on');
   if (grade === 'BAD') {
-    ecgWrap.classList.add('bad');
-    bootGo.disabled = true;
-    bootRetry.hidden = false;
+    ecgStage.classList.add('bad');
+    startupGo.disabled = true;
+    startupRetry.hidden = false;
     bootState.done = true;
     Snd.bad();
   } else {
-    ecgWrap.classList.add('ok');
-    bootGo.disabled = false;
-    bootGo.textContent = grade === 'GOOD' ? 'Start measuring' : 'Start anyway (OK)';
-    bootRetry.hidden = true;
+    ecgStage.classList.add('ok');
+    startupGo.disabled = false;
+    startupGo.textContent = grade === 'GOOD' ? 'Start measuring' : 'Start anyway (OK)';
+    startupRetry.hidden = true;
     bootState.done = true;
     if (fixes.length) Snd.warn(); else Snd.ok();
   }
@@ -799,7 +879,6 @@ function sampleStreamQuality(stream, video) {
     requestAnimationFrame(tick);
   });
 }
-
 let detOnce = null;
 async function loadDetector() {
   if (detOnce !== null) return detOnce;
@@ -826,36 +905,49 @@ async function waitForFace(detector, timeoutMs) {
     try {
       const dets = detector.detectForVideo(tmp, performance.now()).detections;
       if (dets.length > 0) return true;
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
     await sleep(200);
   }
   return false;
 }
 function stopStream(stream) { if (stream) stream.getTracks().forEach(t => t.stop()); }
 
-bootRetry.onclick = () => {
+startupRetry.onclick = () => {
   if (bootState.stream) stopStream(bootState.stream);
   if ($('video').srcObject) $('video').srcObject = null;
   detOnce = null;
   runBoot();
 };
-bootGo.onclick = () => {
+startupGo.onclick = () => {
   if (!bootState.done || !bootState.stream) return;
-  $('boot').classList.add('gone');
+  $('startup').classList.add('gone');
   $('app').classList.add('on');
-  $('cam-empty').style.display = 'none';
-  layoutFace();
-  setStatus('live', true);
+  revealMesh();
   startApp(bootState.stream, bootState.detector);
 };
 
 /* ═══════════════════════════════════════════════
-   APP
+   APP SHELL + MESH
    ═══════════════════════════════════════════════ */
 const video = $('video'), work = document.createElement('canvas');
 const wctx = work.getContext('2d', { willReadFrequently: true });
 const tiny = document.createElement('canvas'), tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));
 const engine = new Engine();
+
+const meshCanvas = $('mesh'), meshCtx = meshCanvas.getContext('2d');
+const meshState = {
+  revealed: false, // mesh is shown at centre first
+  dots: [],
+  cols: 0, rows: 0,
+  W: 0, H: 0,
+  t: 0,
+  pulsePhase: 0,       // 0..1 as each heartbeat sweeps up
+  pulseAmp: 0,         // current pulse amplitude
+  moveAmp: 0,          // movement swell
+  lightPhase: 0,       // radial ripple timer
+  lightAmp: 0,
+  baseR: 1.6,
+};
 
 let running = false, gen = 0, detector = null;
 let lastDet = 0, detEvery = 500, target = null, cur = null, noFaceSince = null, lostReset = false;
@@ -864,13 +956,145 @@ let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
 let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
 let clk = null, beatsT = [], tlPulse = null, tlMx = 1, flashAt = -1e9, wasOk = false, hrHidden = false, curOk = false, curBpm = 60;
 const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
-const TL_WIN = 20;
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
-function setStatus(text, live) {
-  $('status-text').textContent = text;
-  $('status').classList.toggle('live', !!live);
+/* build the mesh: hexagonal-ish grid of dots clipped to a face-shaped oval */
+function buildMesh() {
+  const c = meshCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
+  meshState.W = c.clientWidth; meshState.H = c.clientHeight;
+  c.width = Math.round(meshState.W * dpr);
+  c.height = Math.round(meshState.H * dpr);
+  meshCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const W = meshState.W, H = meshState.H;
+  const spacing = Math.max(9, Math.round(W / 95));
+  const cols = Math.floor(W / spacing), rows = Math.floor(H / spacing);
+  meshState.cols = cols; meshState.rows = rows;
+  meshState.dots = [];
+  // face oval, centred on the left half so the display sits on the right
+  const cx = W * 0.32, cy = H * 0.5;
+  const rx = Math.min(W * 0.22, 260), ry = Math.min(H * 0.42, 340);
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      // offset every other row for a hex grid
+      const px = col * spacing + (r % 2 ? spacing * 0.5 : 0);
+      const py = r * spacing;
+      const dx = (px - cx) / rx, dy = (py - cy) / ry;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 1) continue;
+      // depth field: dots closer to face centre are "closer", outer are "farther"
+      const depth = 1 - Math.sqrt(d2);
+      meshState.dots.push({
+        x: px, y: py,
+        nx: (px - cx) / rx, ny: (py - cy) / ry,
+        depth,
+        seed: Math.random() * 6.283,
+        baseAlpha: 0.25 + depth * 0.55,
+      });
+    }
+  }
 }
+addEventListener('resize', () => { buildMesh(); layoutDisplay(); });
+
+/* animate the mesh */
+function meshLoop(nowMs) {
+  requestAnimationFrame(meshLoop);
+  if (!$('app').classList.contains('on')) return;
+  const dt = Math.min(0.05, (nowMs - meshState.t || 16) / 1000);
+  meshState.t = nowMs;
+  drawMesh(dt);
+}
+requestAnimationFrame(meshLoop);
+
+function drawMesh(dt) {
+  const c = meshCtx, W = meshState.W, H = meshState.H;
+  c.clearRect(0, 0, W, H);
+
+  // background wash — a faint vertical gradient for depth
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, 'rgba(229,72,77,0.02)');
+  bg.addColorStop(0.5, 'rgba(229,72,77,0.05)');
+  bg.addColorStop(1, 'rgba(229,72,77,0.02)');
+  c.fillStyle = bg;
+  c.fillRect(W * 0.05, 0, W * 0.55, H);
+
+  // heartbeat pulse: expands upward from the heart position
+  meshState.pulsePhase += dt / (beat.per / 1000);
+  if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
+  const pulseY = 0.78;   // heart is roughly 78% down the face
+  const pulseT = meshState.pulsePhase;
+
+  // decay movement swell and light ripple
+  meshState.moveAmp *= Math.pow(0.4, dt);
+  meshState.lightAmp *= Math.pow(0.5, dt);
+  if (meshState.lightAmp < 0.01) meshState.lightAmp = 0;
+
+  for (const d of meshState.dots) {
+    // base radius from depth
+    let r = meshState.baseR * (0.6 + d.depth * 0.9);
+    let a = d.baseAlpha;
+
+    // breathing
+    r *= 1 + 0.06 * Math.sin(meshState.t * 0.001 + d.seed);
+
+    // heartbeat wave: a bright band rising from bottom to top
+    if (curOk && meshState.pulsePhase > 0) {
+      const dy = d.ny - (pulseY - 0.85);   // 0 at heart, 1 at top of face
+      const phase = pulseT;
+      const wave = Math.exp(-Math.pow((dy - (1 - phase)) * 6, 2));
+      r += wave * 2.2;
+      a += wave * 0.5;
+    }
+
+    // movement: dots swell so they almost touch
+    if (meshState.moveAmp > 0.01) {
+      r += meshState.moveAmp * 2.4 * (0.7 + d.depth * 0.6);
+      a += meshState.moveAmp * 0.3;
+    }
+
+    // lighting ripple: radial wave from centre
+    if (meshState.lightAmp > 0.01) {
+      const dist = Math.hypot(d.nx, d.ny);
+      const phase = (meshState.lightPhase - dist * 1.4) % 1;
+      if (phase > 0 && phase < 0.35) {
+        const w = Math.exp(-Math.pow((phase - 0.18) * 8, 2));
+        r += w * 1.8 * meshState.lightAmp;
+        a += w * 0.5 * meshState.lightAmp;
+      }
+    }
+
+    // colour: base is dim red, brightens with pulse/light
+    const bright = Math.min(1, a);
+    const rc = Math.round(120 + 135 * bright);
+    const gc = Math.round(30 + 42 * bright);
+    const bc = Math.round(40 + 37 * bright);
+    c.fillStyle = `rgba(${rc},${gc},${bc},${Math.min(1, a).toFixed(3)})`;
+    c.beginPath();
+    c.arc(d.x, d.y, Math.max(0.5, r), 0, 6.2832);
+    c.fill();
+  }
+}
+
+/* reveal: show centred for 3s, then slide right and reveal display */
+function revealMesh() {
+  buildMesh();
+  const mesh = $('mesh');
+  mesh.classList.remove('right');
+  mesh.classList.add('center');
+  setTimeout(() => {
+    mesh.classList.remove('center');
+    mesh.classList.add('right');
+    layoutDisplay();
+    $('display').classList.add('on');
+    $('controls').classList.add('on');
+  }, 3000);
+}
+function layoutDisplay() {
+  // display is positioned by CSS; nothing to recompute, but ensure it exists
+}
+
+function setStatus(text, live) { /* unused now */ }
+
 function startApp(stream, det) {
   detector = det;
   work.width = 480; work.height = Math.round(480 * video.videoHeight / video.videoWidth);
@@ -881,21 +1105,28 @@ function startApp(stream, det) {
   $('btn-start').disabled = true;
   $('btn-stop').disabled = false;
   $('btn-export').disabled = false;
+  $('standby').classList.remove('on');
   schedule(g);
 }
-$('btn-start').onclick = () => { if (!running) { $('boot').classList.remove('gone'); runBoot(); } };
+$('btn-start').onclick = () => {
+  if (running) return;
+  $('startup').classList.remove('gone');
+  runBoot();
+};
 $('btn-stop').onclick = () => {
   running = false; gen++;
   if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
-  setStatus('stopped', false);
-  $('btn-start').disabled = false;
-  $('btn-stop').disabled = true;
-  $('cam-empty').style.display = 'grid';
-  $('boot').classList.remove('gone');
   bootState.stream = null;
   bootState.detector = null;
   bootState.done = false;
-  runBoot();
+  resetSignal();
+  cur = null;
+  $('display').classList.remove('on');
+  $('controls').classList.remove('on');
+  $('standby').classList.add('on');
+  $('btn-start').disabled = false;
+  $('btn-stop').disabled = true;
+  $('btn-export').disabled = true;
 };
 $('btn-export').onclick = () => {
   const all = [];
@@ -921,11 +1152,10 @@ function schedule(g) {
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => { schedule(g); if (g === gen) onFrame(now, meta); });
   else requestAnimationFrame(now => { schedule(g); if (g === gen) onFrame(now, {}); });
 }
-function setHidden(v) {
-  if (v === hrHidden) return; hrHidden = v;
-  if (v) { $('qbar').style.width = '0px'; beat.on = false; wasOk = false; curOk = false; }
+function setHidden(v) { hrHidden = v; }
+function resetSignal() {
+  engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0;
 }
-function resetSignal() { engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0; }
 
 function updateBox(now, ts, W, H) {
   if (detector && now - lastDet > detEvery) {
@@ -990,32 +1220,46 @@ function onFrame(now, meta) {
   const W = work.width, H = work.height;
   wctx.drawImage(video, 0, 0, W, H);
   updateBox(now, ts, W, H);
-  if (noFaceSince !== null && ts - noFaceSince >= 3) { setHidden(true); $('hero').classList.add('low'); }
+  if (noFaceSince !== null && ts - noFaceSince >= 3) { setHidden(true); }
   if (!cur) {
-    if (!lostReset) { resetSignal(); lostReset = true; $('hero').classList.add('low'); }
-    setWarns([]); drawPreview(null); return;
+    if (!lostReset) { resetSignal(); lostReset = true; }
+    setWarns([]); return;
   }
   lostReset = false;
   const rois = faceRois(cur, W, H), ms = rois.map(r => sampleRoi(...r));
   const m = [0, 1, 2].map(i => (ms[0][i] + ms[1][i] + ms[2][i]) / 3);
   mv.push({ t: ts, x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 }); while (mv[0].t < ts - 1) mv.shift();
   const d = Math.hypot(mv.at(-1).x - mv[0].x, mv.at(-1).y - mv[0].y) / cur.w;
-  if (d > 0.12) { flagUntil = ts + 1.5; moveUntil = ts + 1.5; }
+  if (d > 0.12) {
+    flagUntil = ts + 1.5; moveUntil = ts + 1.5;
+    meshState.moveAmp = Math.min(1, meshState.moveAmp + 0.4);
+  }
   if (d > 0.35) resetSignal();
   const lum = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2];
-  if (prevLum !== null) { const j = Math.abs(lum - prevLum) / prevLum; if (j > 0.10) { resetSignal(); flagUntil = ts + 2; jumpUntil = ts + 2; } else if (j > 0.04) { flagUntil = ts + 2; jumpUntil = ts + 2; } }
+  if (prevLum !== null) {
+    const j = Math.abs(lum - prevLum) / prevLum;
+    if (j > 0.10) {
+      resetSignal(); flagUntil = ts + 2; jumpUntil = ts + 2;
+      meshState.lightAmp = 1; meshState.lightPhase = 0;
+    } else if (j > 0.04) {
+      flagUntil = ts + 2; jumpUntil = ts + 2;
+      meshState.lightAmp = 0.7; meshState.lightPhase = 0;
+    }
+  }
   prevLum = lum; engine.add(ts, ms);
   if (frame % 6 === 0) {
     tctx.drawImage(work, 0, 0, 16, 9); const td = tctx.getImageData(0, 0, 16, 9).data; let sum = 0;
     for (let i = 0; i < td.length; i += 4) sum += 0.299 * td[i] + 0.587 * td[i + 1] + 0.114 * td[i + 2];
     frameLumS = frameLumS < 0 ? sum / 144 : frameLumS * 0.8 + sum / 144 * 0.2;
     faceLumS = faceLumS < 0 ? lum : faceLumS * 0.8 + lum * 0.2;
-    if (!dark && (frameLumS < 70 || faceLumS < 40)) dark = true; else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
+    if (!dark && (frameLumS < 70 || faceLumS < 40)) {
+      dark = true;
+      meshState.lightAmp = 1; meshState.lightPhase = 0;
+    } else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
   }
   updateWarns(ts);
   rawRows.push({ t: ts.toFixed(3), r: m[0].toFixed(2), g: m[1].toFixed(2), b: m[2].toFixed(2) });
   if (rawRows.length > 30000) rawRows.splice(0, 3000);
-  drawPreview(rois);
 
   if (ts - lastUi >= 1) {
     lastUi = ts; lastPulse = ts;
@@ -1032,17 +1276,20 @@ function handleEstimate(res, ts) {
   const cover = fb.found.length / (((fb.hi - fb.lo) * res.bpm / 60) || 1);
   const ok = streak >= 2 && cover >= 0.5 && !moving && plausible;
   setHidden(!plausible);
-  $('hero').classList.toggle('low', !ok);
-  $('bpm').textContent = bpm;
-  $('pm').textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '';
-  if (!hrHidden) { $('qbar').style.width = Math.round(res.quality * 100) + '%'; $('qbar').style.background = ok ? 'var(--accent)' : 'var(--line)'; }
+  updateSegDisplay(plausible ? bpm : null);
+  const pmEl = $('seg-pm');
+  pmEl.textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '±--';
+  pmEl.classList.toggle('low', !plausible);
+  if (!hrHidden) {
+    $('qbar').style.width = Math.round(res.quality * 100) + '%';
+    $('qbar').style.background = ok ? 'var(--accent)' : 'var(--line)';
+  }
   wasOk = ok; curOk = ok; curBpm = res.bpm;
   const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
   updateBeats(pdx, res.bpm, ok, fb);
   if (ok) planFromBeats(res.bpm); else beat.on = false;
   const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
-  $('rmssd').textContent = h ? Math.round(h.rmssd) : '—';
-  $('hrv').classList.toggle('low', !hrvOk);
+  $('hrv-val').innerHTML = h ? Math.round(h.rmssd) + ' <small>ms</small>' : '<span style="color:var(--dim)">— <small>ms</small></span>';
   rows.push({ time: new Date().toISOString(), bpm, raw_bpm: res.raw.toFixed(1), signal_pct: Math.round(res.quality * 100), plus_minus: res.sigma.toFixed(1),
     greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
     sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
@@ -1062,76 +1309,145 @@ function planFromBeats(bpm) {
   beat.per = per * 1000; beat.at = performance.now() + (last + k * per - tr) * 1000; beat.on = true;
 }
 
-function drawPreview(rois) {
-  const c = $('face'), x = c.getContext('2d'), CW = c.width, CH = c.height, vw = video.videoWidth, vh = video.videoHeight;
-  x.save(); x.fillStyle = '#0b0c0e'; x.fillRect(0, 0, CW, CH); x.translate(CW, 0); x.scale(-1, 1);
-  if (!rois) {
-    const s = Math.max(CW / vw, CH / vh); x.globalAlpha = 0.2;
-    x.drawImage(video, (vw - CW / s) / 2, (vh - CH / s) / 2, CW / s, CH / s, 0, 0, CW, CH); x.restore(); return;
+/* ── 7-segment display ─────────────────── */
+// segment map: 0=top, 1=upper-right, 2=lower-right, 3=bottom, 4=lower-left, 5=upper-left, 6=middle
+const SEG_MAP = {
+  0: [0,1,2,3,4,5], 1: [1,2], 2: [0,1,6,4,3], 3: [0,1,2,3,6], 4: [5,6,1,2],
+  5: [0,5,6,2,3], 6: [0,5,4,3,2,6], 7: [0,1,2], 8: [0,1,2,3,4,5,6], 9: [0,1,2,3,5,6],
+};
+function segPath(id) {
+  // vertical segments are 8px wide × 36px tall with a gap between top and bottom halves
+  // horizontal segments are 36px wide × 8px tall
+  const W = 52, H = 96, t = 9, g = 3;
+  const v = (x, y) => `M${x},${y} l${t},${-t/1.5} h${8 - t/2} l${t},${t/1.5} v${36} l${-t},${t/1.5} h${-(8-t/2)} l${-t},${-t/1.5} z`;
+  // simplified: just rectangles, cleaner at small sizes
+  const r = (x, y, w, h) => `M${x},${y} h${w} v${h} h${-w} z`;
+  const pad = 6;
+  switch (id) {
+    case 0: return r(pad+t, pad, 36-t, 8);
+    case 1: return r(W-pad-8, pad+t, 8, 36-t);
+    case 2: return r(W-pad-8, H/2+g, 8, 36-t);
+    case 3: return r(pad+t, H-pad-8, 36-t, 8);
+    case 4: return r(pad, H/2+g, 8, 36-t);
+    case 5: return r(pad, pad+t, 8, 36-t);
+    case 6: return r(pad+t, H/2-4, 36-t, 8);
   }
-  const k = vw / work.width, cw = cur.w * 2.1, ch = cw * CH / CW, sx = cur.x + cur.w / 2 - cw / 2, sy = cur.y + cur.h * 0.42 - ch / 2;
-  x.drawImage(video, sx * k, sy * k, cw * k, ch * k, 0, 0, CW, CH);
-  const fl = flashLevel(performance.now());
-  x.strokeStyle = fl > 0.03 ? `rgba(229,72,77,${(0.55 + 0.45 * fl).toFixed(2)})` : 'rgba(255,255,255,.25)'; x.lineWidth = 1.5;
-  for (const [rx, ry, rw, rh] of rois) x.strokeRect((rx - sx) / cw * CW, (ry - sy) / ch * CH, rw / cw * CW, rh / ch * CH);
-  x.restore();
+  return '';
 }
-function layoutFace() {
-  const f = $('face'), wrap = f.parentElement;
-  const hh = wrap.clientHeight, ww = wrap.clientWidth;
-  const ratio = 480 / 560;
-  let w = ww, h = w / ratio;
-  if (h > hh) { h = hh; w = h * ratio; }
-  f.width = 480; f.height = 560;
-  f.style.width = Math.floor(w) + 'px'; f.style.height = Math.floor(h) + 'px';
-  $('flash').style.width = f.style.width; $('flash').style.height = f.style.height;
-  $('flash').style.left = Math.floor((ww - w) / 2) + 'px';
-  $('flash').style.top = Math.floor((hh - h) / 2) + 'px';
-}
-addEventListener('resize', layoutFace);
-const dpr = Math.min(2, window.devicePixelRatio || 1);
-function fit(c) { const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
-function drawTimeline(nowMs) {
-  const c = $('tl'); fit(c); const x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
-  const xr = w - 8 * dpr, yw = h * 0.45, A = h * 0.28, lane = h * 0.85;
-  const tr = clk ? renderT(nowMs) : 0, X = t => xr - (tr - t) / TL_WIN * xr;
-  x.lineWidth = dpr; x.strokeStyle = 'rgba(255,255,255,.05)';
-  if (clk) for (let t = Math.floor(tr / 5) * 5; t > tr - TL_WIN; t -= 5) { x.beginPath(); x.moveTo(X(t), 0); x.lineTo(X(t), h); x.stroke(); }
-  x.strokeStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.moveTo(0, yw); x.lineTo(xr, yw); x.stroke();
-  x.beginPath(); x.moveTo(0, lane); x.lineTo(xr, lane); x.stroke();
-  const flash = Math.max(0, 1 - (nowMs - flashAt) / 700);
-  x.strokeStyle = `rgba(255,255,255,${(0.12 + 0.5 * flash).toFixed(3)})`; x.beginPath(); x.moveTo(xr, 0); x.lineTo(xr, h); x.stroke();
-  if (clk && tlPulse) {
-    const { pulse: p, t0, fs } = tlPulse, a = curOk ? 0.75 : 0.22;
-    const g = x.createLinearGradient(0, 0, xr, 0);
-    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, `rgba(255,255,255,${(a * 0.5).toFixed(2)})`); g.addColorStop(1, `rgba(255,255,255,${a})`);
-    x.strokeStyle = g; x.lineWidth = 1.4 * dpr; x.lineJoin = 'round'; x.beginPath(); let started = false;
-    for (let i = Math.max(0, Math.floor((tr - TL_WIN - t0) * fs)); i < p.length; i++) {
-      const px = X(t0 + i / fs), py = yw - Math.max(-1.3, Math.min(1.3, p[i] / tlMx)) * A;
-      if (!started) { x.moveTo(px, py); started = true; } else x.lineTo(px, py);
+function buildSegDigits() {
+  document.querySelectorAll('.seg-digit').forEach(d => {
+    const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ghost.setAttribute('viewBox', '0 0 52 96');
+    const live = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    live.setAttribute('viewBox', '0 0 52 96');
+    live.classList.add('seg-live');
+    for (let i = 0; i < 7; i++) {
+      const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p1.setAttribute('d', segPath(i)); p1.setAttribute('fill', '#1a0608');
+      ghost.appendChild(p1);
+      const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p2.setAttribute('d', segPath(i)); p2.setAttribute('fill', 'var(--accent)');
+      p2.dataset.seg = i;
+      live.appendChild(p2);
     }
-    x.stroke();
-  }
-  x.lineCap = 'round';
-  for (let i = 0; i < beatsT.length; i++) {
-    const b = beatsT[i], bx = X(b.t); if (bx < 0 || bx > xr + 2) continue;
-    const al = Math.max(0.15, Math.pow(1 - (tr - b.t) / TL_WIN, 0.8)), by = yw - Math.min(1, b.a) * A;
-    x.strokeStyle = `rgba(229,72,77,${(al * 0.3).toFixed(3)})`; x.lineWidth = dpr; x.beginPath(); x.moveTo(bx, by); x.lineTo(bx, lane); x.stroke();
-    x.strokeStyle = `rgba(229,72,77,${al.toFixed(3)})`; x.lineWidth = 2.4 * dpr; x.beginPath(); x.moveTo(bx, lane - 8 * dpr); x.lineTo(bx, lane + 8 * dpr); x.stroke();
-    x.fillStyle = `rgba(229,72,77,${al.toFixed(3)})`; x.beginPath(); x.arc(bx, by, 3 * dpr, 0, 6.2832); x.fill();
-    if (i > 0) {
-      const px = X(beatsT[i - 1].t);
-      x.strokeStyle = `rgba(255,255,255,${(al * 0.15).toFixed(3)})`; x.lineWidth = dpr;
-      x.beginPath(); x.moveTo(px + 3 * dpr, lane); x.lineTo(bx - 3 * dpr, lane); x.stroke();
-    }
-  }
-  if (flash > 0) {
-    x.strokeStyle = `rgba(229,72,77,${(flash * flash * 0.7).toFixed(3)})`; x.lineWidth = 1.6 * dpr;
-    x.beginPath(); x.arc(xr, yw, (5 + 26 * (1 - flash)) * dpr, 0, 6.2832); x.stroke();
+    d.innerHTML = ''; d.appendChild(ghost); d.appendChild(live);
+    d.style.position = 'relative';
+    live.style.position = 'absolute'; live.style.inset = '0';
+  });
+}
+function updateSegDisplay(num) {
+  const digits = document.querySelectorAll('.seg-digit');
+  let str;
+  if (num === null) str = '---';
+  else str = String(Math.round(num)).padStart(3, ' ').slice(-3);
+  for (let i = 0; i < 3; i++) {
+    const ch = str[i];
+    const el = digits[i];
+    const on = ch !== ' ' && ch !== '-';
+    el.classList.toggle('on', on);
+    const live = el.querySelector('.seg-live');
+    if (!live) continue;
+    const active = on ? SEG_MAP[+ch] : [];
+    live.querySelectorAll('path').forEach(p => {
+      p.setAttribute('fill', active.includes(+p.dataset.seg) ? 'var(--accent)' : 'transparent');
+    });
   }
 }
-function flashLevel(nowMs) { const f = Math.max(0, 1 - (nowMs - flashAt) / 600); return f * f; }
-function flashFace(nowMs) { $('flash').style.opacity = cur && curOk ? (0.55 * flashLevel(nowMs)).toFixed(3) : '0'; }
+buildSegDigits();
+
+/* ── ECG trace ──────────────────────── */
+const ecgSvg = $('ecg-svg'), ecgTrace = $('ecg-trace'), ecgBlip = $('ecg-blip');
+const ECG_W = 600, ECG_H = 160, ECG_POINTS = 240;
+const ecgBuffer = new Float32Array(ECG_POINTS);
+let ecgHead = 0;
+
+// build grid
+(function buildGrid() {
+  const g = $('ecg-grid');
+  const big = 40, small = 8;
+  for (let x = 0; x <= ECG_W; x += small) {
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', x); l.setAttribute('y1', 0);
+    l.setAttribute('x2', x); l.setAttribute('y2', ECG_H);
+    g.appendChild(l);
+  }
+  for (let y = 0; y <= ECG_H; y += small) {
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', 0); l.setAttribute('y1', y);
+    l.setAttribute('x2', ECG_W); l.setAttribute('y2', y);
+    g.appendChild(l);
+  }
+})();
+
+function ecgTick(dt, nowMs) {
+  // build a synthetic ECG waveform driven by the actual pulse data when available,
+  // otherwise a quiet idle baseline
+  const phase = beat.on ? ((nowMs - beat.at + beat.per * 1000) % beat.per) / beat.per : -1;
+  // generate the next sample by advancing the head one slot
+  ecgHead = (ecgHead + 1) % ECG_POINTS;
+
+  let sample = 0;
+  if (curOk && tlPulse) {
+    // map recent pulse samples onto the display, newest at the head
+    const idx = Math.floor((ecgHead / ECG_POINTS) * (tlPulse.pulse.length - 1));
+    sample = tlPulse.pulse[idx] / tlMx;
+  }
+  // overlay a synthetic QRS complex at each beat when live
+  if (beat.on && curOk) {
+    const dist = (nowMs - beat.at) / beat.per;   // 0..1
+    if (dist >= 0 && dist < 0.12) {
+      // P wave
+      sample += Math.sin(dist * 6.28 * 8) * 0.08;
+    } else if (dist >= 0.12 && dist < 0.32) {
+      const k = (dist - 0.12) / 0.20;
+      if (k < 0.4) sample += -0.15 * (k / 0.4);
+      else if (k < 0.7) sample += 1.0 * (1 - Math.abs((k - 0.55) / 0.15));
+      else sample += -0.2 * ((k - 0.7) / 0.3);
+    } else if (dist >= 0.32 && dist < 0.6) {
+      const k = (dist - 0.32) / 0.28;
+      sample += Math.sin(k * 6.28) * 0.18 * (1 - k);
+    }
+  }
+  ecgBuffer[ecgHead] = sample;
+
+  // draw the trace
+  let d = '';
+  for (let i = 0; i < ECG_POINTS; i++) {
+    const idx = (ecgHead + 1 + i) % ECG_POINTS;
+    const v = ecgBuffer[idx];
+    const x = (i / ECG_POINTS) * ECG_W;
+    const y = ECG_H * 0.5 - v * ECG_H * 0.38;
+    d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+  }
+  ecgTrace.setAttribute('d', d);
+
+  // blip at head
+  const headX = ((ECG_POINTS - 1) / ECG_POINTS) * ECG_W;
+  const headY = ECG_H * 0.5 - ecgBuffer[ecgHead] * ECG_H * 0.38;
+  ecgBlip.setAttribute('cx', headX);
+  ecgBlip.setAttribute('cy', headY);
+  ecgBlip.setAttribute('opacity', curOk ? '0.9' : '0.3');
+}
 
 function updateWarns(ts) {
   const w = [];
@@ -1143,18 +1459,22 @@ function updateWarns(ts) {
 function setWarns(w) {
   const key = w.join('|'); if (key === warnKey) return;
   const added = w.some(t => !warnKey.split('|').includes(t)); warnKey = key;
-  $('warn').innerHTML = w.map(t => `<div class="pill">${t}</div>`).join('');
+  $('warn-val').innerHTML = w.map(t => `<span class="w">${t}</span>`).join('');
   if (added && performance.now() - warnAt > 6000) { warnAt = performance.now(); Snd.warn(); }
 }
+
 function loop(nowMs) {
   requestAnimationFrame(loop);
-  if (!$('app').classList.contains('on') || !running) return;
+  if (!$('app').classList.contains('on')) return;
+  if (!running) return;
+  const dt = Math.min(0.05, (nowMs - (loop._t || nowMs)) / 1000); loop._t = nowMs;
   if (beat.on && nowMs >= beat.at) {
     flashAt = nowMs; Snd.beat();
-    const el = $('bpm'); el.classList.remove('beat'); void el.offsetWidth; el.classList.add('beat');
+    meshState.pulsePhase = 0;
     beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
   }
-  drawTimeline(nowMs); flashFace(nowMs);
+  if (meshState.lightAmp > 0) meshState.lightPhase += dt * 1.6;
+  ecgTick(dt, nowMs);
 }
 requestAnimationFrame(loop);
 
@@ -1168,8 +1488,6 @@ function download(name, list) {
   a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/* hide the dot's letter-spacing dot animation on the action line
-   once a check resolves — handled inline by setAction */
 runBoot();
 })();
 </script>
