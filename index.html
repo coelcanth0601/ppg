@@ -60,9 +60,10 @@
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
     z-index: 5;
-    cursor: pointer;
-    transition: opacity 0.5s ease;
+    transition: opacity 0.8s ease;
+    opacity: 0;
   }
+  #play-zone.on { opacity: 1; }
   #play-zone.hidden { opacity: 0; pointer-events: none; }
   
   .play-btn {
@@ -70,18 +71,25 @@
     border-radius: 50%;
     border: 2px solid var(--dim);
     display: flex; align-items: center; justify-content: center;
-    transition: border-color 0.3s, transform 0.2s, box-shadow 0.3s;
+    transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
   }
   .play-btn:hover {
     border-color: var(--text);
-    transform: scale(1.05);
-    box-shadow: 0 0 20px rgba(232, 230, 225, 0.2);
+    transform: scale(1.1) translateY(-5px);
+    box-shadow: 0 0 30px rgba(232, 230, 225, 0.3);
   }
   .play-btn svg {
     width: 32px; height: 32px;
     fill: var(--text);
-    margin-left: 4px; /* optically center the triangle */
+    margin-left: 4px;
+    transition: fill 0.3s;
   }
+  .play-btn:hover svg { fill: var(--cyan); }
 
   /* ── Error State ── */
   #error-state {
@@ -90,7 +98,7 @@
     z-index: 10;
     background: rgba(0,0,0,0.9);
     opacity: 0; visibility: hidden;
-    transition: opacity 0.5s ease;
+    transition: opacity 1s ease;
   }
   #error-state.on { opacity: 1; visibility: visible; }
   
@@ -101,16 +109,12 @@
     letter-spacing: 0.2em;
     color: var(--accent);
     text-transform: uppercase;
-    margin-bottom: 16px;
     text-shadow: 0 0 20px rgba(229, 72, 77, 0.5);
+    animation: error-pulse 2s ease-in-out infinite;
   }
-  #error-detail {
-    font-family: var(--mono);
-    font-size: 14px;
-    color: var(--dim);
-    letter-spacing: 0.1em;
-    max-width: 80vw;
-    text-align: center;
+  @keyframes error-pulse {
+    0%, 100% { opacity: 1; text-shadow: 0 0 20px rgba(229, 72, 77, 0.5); }
+    50% { opacity: 0.7; text-shadow: 0 0 40px rgba(229, 72, 77, 0.8); }
   }
 
   /* ── UI Display (Centered) ── */
@@ -164,7 +168,7 @@
   
   .seg-unit { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; padding-bottom: 8px; text-align: left; min-width: 80px; }
   .seg-unit small { display: block; font-size: 10px; color: var(--dim); margin-top: 4px; letter-spacing: .12em; }
-  .seg-pm { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: 4px; padding-bottom: 8px; min-width: 48px; display: block; margin-top: 4px; }
+  .seg-pm { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: 4px; padding-bottom: 8px; min-width: 48px; display: block; margin-top: 4px; transition: opacity 0.3s; }
   .seg-pm.low { opacity: .3; }
 
   #hrv-row {
@@ -191,9 +195,10 @@
     color: var(--dim);
     display: grid; place-items: center;
     font-family: var(--mono); font-size: 11px; letter-spacing: .05em;
-    transition: border-color .2s, color .2s, background .2s;
+    transition: border-color .2s, color .2s, background .2s, transform .1s;
   }
   .btn-pill:hover { border-color: var(--text); color: var(--text); background: #14171c; }
+  .btn-pill:active { transform: scale(0.95); }
   .btn-pill.primary { border-color: var(--accent); color: var(--accent); }
   .btn-pill.primary:hover { background: rgba(229,72,77,.1); }
   .btn-pill.active { border-color: var(--cyan); color: var(--cyan); background: rgba(46,230,214,0.05); }
@@ -214,8 +219,9 @@
   .standby-line::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: sweep 2.4s linear infinite; }
   @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
   .standby-text { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); margin-bottom: 24px; }
-  .btn-wake { padding: 10px 24px; border: 1px solid var(--line); color: var(--text); font-size: 12px; letter-spacing: .1em; transition: background .2s, border-color .2s; }
+  .btn-wake { padding: 10px 24px; border: 1px solid var(--line); color: var(--text); font-size: 12px; letter-spacing: .1em; transition: background .2s, border-color .2s, transform .1s; }
   .btn-wake:hover { background: #1a1e24; border-color: var(--dim); }
+  .btn-wake:active { transform: scale(0.95); }
 
   video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 
@@ -241,7 +247,6 @@
     <!-- Error State -->
     <div id="error-state">
       <div id="error-title">System Unsupported</div>
-      <div id="error-detail">Cannot initialize camera</div>
     </div>
 
     <!-- Main UI -->
@@ -261,7 +266,6 @@
       </div>
 
       <div class="inline-controls">
-        <button class="btn-pill primary" id="btn-start" title="Start" style="display:none;">▶ START</button>
         <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
         <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
         <button class="btn-pill" id="btn-hrv" title="Toggle HRV">HRV</button>
@@ -554,10 +558,10 @@ const Snd = (() => {
       tone(660, 0.15, 0.15, 520, 0.32, 'square');
     },
     error() {
-      // Deep, depressing bass drop
-      tone(100, 1.5, 0.8, 30, 0, 'sine');
-      tone(80, 1.5, 0.6, 25, 0.05, 'sine');
-      tone(60, 2.0, 0.5, 20, 0.1, 'sine');
+      // 4-second deep, depressing bass drop
+      tone(120, 4.0, 0.8, 20, 0, 'sine');
+      tone(90, 4.0, 0.6, 15, 0.1, 'sine');
+      tone(60, 4.0, 0.4, 10, 0.2, 'sine');
     },
     loading() { tone(440, 0.1, 0.05, 880, 0, 'sine'); },
     
@@ -615,6 +619,9 @@ let isLoading = false;
 let beat = { on: false, at: 0, per: 800 };
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
+// Continuous background animation state
+let bgPulse = 0;
+
 function buildMesh() {
   const c = bgCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
   meshState.W = window.innerWidth;
@@ -646,9 +653,9 @@ function drawMesh(nowMs) {
   const c = bgCtx, W = meshState.W, H = meshState.H;
   c.clearRect(0, 0, W, H);
 
-  meshState.pulsePhase += (nowMs - meshState.t) / 1000 / (beat.per / 1000);
-  if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
-  meshState.t = nowMs;
+  // Continuous idle pulsing even when not measuring
+  bgPulse += 0.02;
+  const idlePulse = (Math.sin(bgPulse) + 1) * 0.5;
 
   meshState.moveAmp *= 0.95;
   meshState.lightAmp *= 0.95;
@@ -661,6 +668,10 @@ function drawMesh(nowMs) {
     let r = meshState.baseR;
     let a = d.baseAlpha;
     
+    // Always-on idle breathing
+    r += idlePulse * 0.5;
+    a += idlePulse * 0.05;
+
     if (curOk && meshState.pulsePhase > 0) {
       const dist1 = Math.hypot(d.x - cx1, d.y - cy1) / maxDist;
       const dist2 = Math.hypot(d.x - cx2, d.y - cy2) / maxDist;
@@ -696,27 +707,52 @@ function drawMesh(nowMs) {
   }
 }
 
-function meshLoop(nowMs) {
-  requestAnimationFrame(meshLoop);
+// Continuous global loop for background and beats
+let loopLast = 0;
+function loop(nowMs) {
+  requestAnimationFrame(loop);
+  
   if (!$('app').classList.contains('on')) return;
+  
+  const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
+  
+  // Always animate background
   drawMesh(nowMs);
-}
 
-function startInitialPhase() {
+  if (!running) return;
+
+  // Advance pulse phase based on current beat interval
+  if (beat.on) {
+    meshState.pulsePhase += dt / (beat.per / 1000);
+    if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
+  }
+
+  if (meshState.lightAmp > 0.01) meshState.lightPhase += dt * 1.6;
+
+  // Trigger beat sound & visual
+  if (!isLoading && beat.on && nowMs >= beat.at) {
+    const hasNumber = document.querySelector('.seg-digit.on') !== null;
+    Snd.beat();
+    if (curBpm >= 100 && hasNumber) Snd.alarm();
+    
+    // Loop the beat continuously
+    beat.at += beat.per;
+    if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
+  }
+}
+requestAnimationFrame(loop);
+
+// Show play button after a 2s delay
+setTimeout(() => {
   $('app').classList.add('on');
   buildMesh();
-  requestAnimationFrame(meshLoop);
-  
-  // Show play button after a brief moment
   setTimeout(() => {
-    $('play-zone').classList.remove('hidden');
-  }, 1000);
-}
+    $('play-zone').classList.add('on');
+  }, 2000);
+}, 100);
 
-function showError(msg) {
+function showError() {
   $('play-zone').classList.add('hidden');
-  $('error-title').textContent = 'System Unsupported';
-  $('error-detail').textContent = msg;
   $('error-state').classList.add('on');
   Snd.error();
 }
@@ -749,6 +785,13 @@ function startLoading() {
   updateSegDisplay(null);
   Snd.loading();
   
+  // Start an artificial beat so the background pulses during load
+  if (!beat.on) {
+    beat.on = true;
+    beat.per = 800;
+    beat.at = performance.now() + 800;
+  }
+  
   setTimeout(() => {
     isLoading = false;
     frame.classList.remove('loading');
@@ -757,18 +800,12 @@ function startLoading() {
 }
 
 $('play-btn').onclick = async () => {
-  // First interaction unlocks audio
-  const ensureAudio = () => {
-    const A = window.AudioContext || window.webkitAudioContext;
-    if (!A) return;
-    const tmpCtx = new A();
-    tmpCtx.resume();
-    Snd.start(); // play a tiny sound to confirm unlock
-  };
-  ensureAudio();
+  // Unlock audio
+  const A = window.AudioContext || window.webkitAudioContext;
+  if (A) { const tmp = new A(); tmp.resume(); }
+  Snd.start();
   
   $('play-zone').classList.add('hidden');
-  Snd.tick();
   
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -787,13 +824,12 @@ $('play-btn').onclick = async () => {
       check();
     });
     
-    // Check framerate and resolution
+    // Check conditions
     const track = stream.getVideoTracks()[0];
     const st = track.getSettings ? track.getSettings() : {};
     const width = st.width || videoEl.videoWidth || 640;
     const height = st.height || videoEl.videoHeight || 480;
     
-    // Sample fps over 1 second
     let frames = 0; const startT = performance.now();
     await new Promise(resolve => {
       const tick = () => {
@@ -805,7 +841,6 @@ $('play-btn').onclick = async () => {
     });
     const fps = frames / ((performance.now() - startT) / 1000);
     
-    // Sample lighting
     const tmp = document.createElement('canvas'); tmp.width = 32; tmp.height = 24;
     const tctx2 = tmp.getContext('2d', { willReadFrequently: true });
     tctx2.drawImage(videoEl, 0, 0, 32, 24);
@@ -813,24 +848,12 @@ $('play-btn').onclick = async () => {
     let lum = 0; for (let i = 0; i < d.length; i += 4) lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
     lum /= (d.length / 4);
     
-    // Check conditions
-    if (fps < 24) {
+    if (fps < 24 || Math.min(width, height) < 480 || lum < 40) {
       stream.getTracks().forEach(t => t.stop());
-      showError(`Framerate too low (${Math.round(fps)} fps). Need at least 24 fps.`);
-      return;
-    }
-    if (Math.min(width, height) < 480) {
-      stream.getTracks().forEach(t => t.stop());
-      showError(`Resolution too low (${width}x${height}). Need at least 480p.`);
-      return;
-    }
-    if (lum < 40) {
-      stream.getTracks().forEach(t => t.stop());
-      showError(`Frame too dark (lum ${Math.round(lum)}). Need better lighting.`);
+      showError();
       return;
     }
     
-    // Load face detector
     let det = null;
     try {
       const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -845,7 +868,7 @@ $('play-btn').onclick = async () => {
     startApp(stream, det);
     
   } catch (e) {
-    showError('Camera not detected or access denied.');
+    showError();
   }
 };
 
@@ -868,7 +891,7 @@ function schedule(g) {
 }
 function setHidden(v) { hrHidden = v; }
 function resetSignal() {
-  engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0;
+  engine.reset(); prevLum = null; tlPulse = null; wasOk = false; curOk = false; streak = 0;
 }
 
 function updateBox(now, ts, W, H) {
@@ -1005,7 +1028,7 @@ function handleEstimate(res, ts) {
   wasOk = ok; curOk = ok;
   const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
   updateBeats(pdx, res.bpm, ok, fb);
-  if (ok && !isLoading) planFromBeats(res.bpm); else beat.on = false;
+  if (ok && !isLoading) planFromBeats(res.bpm);
   const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
   $('hrv-val').innerHTML = h ? Math.round(h.rmssd) + ' <small>ms</small>' : '<span style="color:var(--dim)">— <small>ms</small></span>';
 }
@@ -1052,10 +1075,17 @@ function updateBeats(pd, bpm, ok, fb) {
   beatsT = mergeBeats(beatsT, f.found, f.lo, f.hi, tEnd - HRV_WIN - 20, f.jit);
 }
 function planFromBeats(bpm) {
-  if (!beatsT.length || !clk) { beat.on = false; return; }
+  if (!beatsT.length || !clk) return;
   const per = 60 / bpm, tr = renderT(performance.now()), last = beatsT[beatsT.length - 1].t;
   const k = Math.max(1, Math.ceil((tr + 0.15 - last) / per));
-  beat.per = per * 1000; beat.at = performance.now() + (last + k * per - tr) * 1000; beat.on = true;
+  const newAt = performance.now() + (last + k * per - tr) * 1000;
+  
+  // Only update if the new time is meaningfully different
+  if (!beat.on || Math.abs(newAt - beat.at) > 50 || Math.abs(per * 1000 - beat.per) > 50) {
+    beat.per = per * 1000;
+    beat.at = newAt;
+    beat.on = true;
+  }
 }
 
 /* ── 7-segment display ─────────────────── */
@@ -1130,6 +1160,7 @@ $('btn-stop').onclick = () => {
   if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
   resetSignal();
   cur = null;
+  beat.on = false;
   $('app').classList.remove('ui-on');
   $('standby').classList.add('on');
   setTimeout(() => Snd.standby(), 400);
@@ -1140,8 +1171,8 @@ $('btn-stop').onclick = () => {
 $('btn-wake').onclick = () => {
   Snd.wake();
   $('standby').classList.remove('on');
-  // Reset to initial play state
   $('play-zone').classList.remove('hidden');
+  $('play-zone').classList.add('on');
   $('app').classList.remove('ui-on');
 };
 $('btn-sound').onclick = () => {
@@ -1157,24 +1188,14 @@ $('btn-hrv').onclick = () => {
   updateDisplayMode();
 };
 
-let loopLast = 0;
-function loop(nowMs) {
-  requestAnimationFrame(loop);
-  if (!$('app').classList.contains('on')) return;
-  if (!running) { loopLast = nowMs; return; }
-  const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
-  
-  if (!isLoading && beat.on && nowMs >= beat.at) {
-    const hasNumber = document.querySelector('.seg-digit.on') !== null;
-    Snd.beat(hasNumber);
-    if (curBpm >= 100 && hasNumber) Snd.alarm();
-    beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
-  }
-}
-requestAnimationFrame(loop);
-
 // Start the initial phase on load
-startInitialPhase();
+setTimeout(() => {
+  $('app').classList.add('on');
+  buildMesh();
+  setTimeout(() => {
+    $('play-zone').classList.add('on');
+  }, 2000);
+}, 100);
 })();
 </script>
 </body>
