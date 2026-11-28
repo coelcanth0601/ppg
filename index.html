@@ -6,13 +6,12 @@
 <title>rPPG</title>
 <style>
   :root {
-    --bg: #08090b;
-    --panel: #0c0e11;
+    --bg: #000000;
     --line: #1a1e24;
     --text: #e8e6e1;
     --dim: #6b717a;
     --accent: #e5484d;
-    --accent2: #ff7a5c;
+    --cyan: #2ee6d6;
     --ok: #46a758;
     --warn: #ffb224;
     --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -27,9 +26,7 @@
   }
   button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; border: none; background: none; }
 
-  /* ═══════════════════════════════════════════
-     STARTUP
-     ═══════════════════════════════════════════ */
+  /* ── startup ── */
   #startup {
     position: fixed; inset: 0; z-index: 100;
     display: grid; grid-template-rows: 1fr auto 1fr;
@@ -38,16 +35,8 @@
     transition: opacity .8s ease, visibility .8s;
   }
   #startup.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-  .startup-mid {
-    width: min(820px, 90vw);
-    display: flex; flex-direction: column;
-  }
-  .ecg-stage {
-    position: relative;
-    width: 100%; height: 180px;
-    border-bottom: 1px solid var(--line);
-    overflow: hidden;
-  }
+  .startup-mid { width: min(820px, 90vw); display: flex; flex-direction: column; }
+  .ecg-stage { position: relative; width: 100%; height: 180px; border-bottom: 1px solid var(--line); overflow: hidden; }
   .ecg-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .ecg-base { fill: none; stroke: #14171c; stroke-width: 2; }
   .ecg-live {
@@ -63,28 +52,16 @@
   .ecg-stage.ok .ecg-live { stroke: var(--ok); filter: drop-shadow(0 0 6px rgba(70,167,88,.4)); }
   .ecg-stage.ok .ecg-head { fill: var(--ok); filter: drop-shadow(0 0 8px var(--ok)); }
 
-  .startup-action {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 16px; padding: 18px 0 0;
-    min-height: 48px;
-  }
+  .startup-action { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 18px 0 0; min-height: 48px; }
   .startup-label { font-size: 15px; color: var(--text); letter-spacing: -.005em; }
-  .startup-label .dots::after {
-    content: ""; display: inline-block; width: 1.4em; text-align: left;
-    animation: dots 1.2s steps(4) infinite;
-  }
+  .startup-label .dots::after { content: ""; display: inline-block; width: 1.4em; text-align: left; animation: dots 1.2s steps(4) infinite; }
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } 100% { content: ""; } }
   .startup-value { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; }
   .startup-value.ok { color: var(--ok); }
   .startup-value.warn { color: var(--warn); }
   .startup-value.bad { color: var(--accent); }
 
-  .startup-grade {
-    display: flex; align-items: baseline; justify-content: space-between;
-    padding: 14px 0 0; margin-top: 4px;
-    border-top: 1px solid var(--line);
-    opacity: 0; transition: opacity .4s;
-  }
+  .startup-grade { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 0 0; margin-top: 4px; border-top: 1px solid var(--line); opacity: 0; transition: opacity .4s; }
   .startup-grade.on { opacity: 1; }
   .startup-grade .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); }
   .startup-grade .grade { font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: .14em; }
@@ -92,40 +69,22 @@
   .startup-grade .grade.warn { color: var(--warn); }
   .startup-grade .grade.bad { color: var(--accent); }
 
-  .startup-fixes {
-    margin-top: 18px; padding-top: 16px;
-    border-top: 1px solid var(--line);
-    font-size: 13px; color: var(--dim);
-    opacity: 0; transition: opacity .4s;
-  }
+  .startup-fixes { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--dim); opacity: 0; transition: opacity .4s; }
   .startup-fixes.on { opacity: 1; }
-  .startup-fixes strong {
-    display: block; color: var(--warn); font-weight: 600;
-    text-transform: uppercase; letter-spacing: .14em; font-size: 11px; margin-bottom: 8px;
-  }
+  .startup-fixes strong { display: block; color: var(--warn); font-weight: 600; text-transform: uppercase; letter-spacing: .14em; font-size: 11px; margin-bottom: 8px; }
   .startup-fixes ul { margin: 0; padding: 0; list-style: none; }
   .startup-fixes li { padding: 4px 0 4px 16px; position: relative; }
   .startup-fixes li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
 
-  .startup-actions {
-    display: flex; gap: 28px; margin-top: 26px; padding-top: 16px;
-    border-top: 1px solid var(--line);
-    opacity: 0; transition: opacity .4s;
-  }
+  .startup-actions { display: flex; gap: 28px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); opacity: 0; transition: opacity .4s; }
   .startup-actions.on { opacity: 1; }
-  .startup-actions button {
-    padding: 0 0 2px; font-size: 13px; font-weight: 500; letter-spacing: .02em;
-    color: var(--text); border-bottom: 1px solid transparent;
-    transition: border-color .15s, color .15s;
-  }
+  .startup-actions button { padding: 0 0 2px; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--text); border-bottom: 1px solid transparent; transition: border-color .15s, color .15s; }
   .startup-actions button:hover:not(:disabled) { border-bottom-color: var(--text); }
   .startup-actions button.primary { color: var(--accent); }
   .startup-actions button.primary:hover:not(:disabled) { border-bottom-color: var(--accent); }
   .startup-actions button:disabled { color: var(--dim); cursor: default; }
 
-  /* ═══════════════════════════════════════════
-     APP SHELL
-     ═══════════════════════════════════════════ */
+  /* ── app shell ── */
   #app {
     position: fixed; inset: 0;
     display: grid; grid-template-rows: 1fr;
@@ -133,32 +92,28 @@
   }
   #app.on { opacity: 1; visibility: visible; }
 
-  #stage {
-    position: relative; width: 100%; height: 100%;
-    overflow: hidden;
-  }
-  #mesh {
-    position: absolute; top: 0; left: 0;
-    width: 100%; height: 100%;
-    display: block;
-    transition: transform 1.4s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease;
-  }
-  #mesh.center { transform: translateX(0) scale(1); }
-  #mesh.right  { transform: translateX(28%) scale(.92); }
+  #stage { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 
+  #mesh {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: block;
+    transition: transform 1.6s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease;
+  }
+  #mesh.center { transform: translateX(-15%) scale(1.1); }
+  #mesh.right  { transform: translateX(-25%) scale(0.9); }
+
+  /* ── UI Display (Right side) ── */
   #display {
     position: absolute;
-    top: 50%; left: 34%; transform: translateY(-50%);
-    width: min(560px, 44vw);
+    top: 50%; right: 8%; transform: translateY(-50%);
+    width: min(400px, 40vw);
     opacity: 0;
-    transition: opacity 1s ease .8s, transform 1s cubic-bezier(.2,.8,.2,1) .8s;
+    transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s;
     pointer-events: none;
   }
-  #display.on { opacity: 1; transform: translateY(-50%) translateX(0); }
+  #display.on { opacity: 1; }
 
-  .seg-row {
-    display: flex; align-items: flex-end; gap: 18px;
-  }
+  .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: flex-end; }
   .seg-frame {
     display: flex; gap: 6px;
     padding: 14px 18px;
@@ -166,151 +121,92 @@
     border: 1px solid rgba(229,72,77,.18);
     box-shadow: inset 0 0 40px rgba(229,72,77,.08);
   }
-  .seg-digit {
-    width: 52px; height: 96px;
-    position: relative;
-    opacity: .12;
-    transition: opacity .15s;
-  }
+  .seg-digit { width: 52px; height: 96px; position: relative; opacity: .12; transition: opacity .15s; }
   .seg-digit.on { opacity: 1; }
   .seg-digit svg { width: 100%; height: 100%; display: block; }
   .seg-digit .seg-live { position: absolute; inset: 0; }
-  .seg-unit {
-    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
-    color: var(--dim); text-transform: uppercase; padding-bottom: 8px;
-  }
-  .seg-unit small {
-    display: block; font-size: 10px; color: var(--dim); margin-top: 4px;
-    letter-spacing: .12em;
-  }
-  .seg-pm {
-    font-family: var(--mono); font-size: 13px; color: var(--dim);
-    margin-left: 4px; padding-bottom: 8px;
-    min-width: 48px;
-    display: block;
-    margin-top: 4px;
-  }
+  .seg-unit { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; padding-bottom: 8px; }
+  .seg-unit small { display: block; font-size: 10px; color: var(--dim); margin-top: 4px; letter-spacing: .12em; }
+  .seg-pm { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: 4px; padding-bottom: 8px; min-width: 48px; display: block; margin-top: 4px; }
   .seg-pm.low { opacity: .3; }
 
-  .ecg {
-    margin-top: 22px;
-    border: 1px solid var(--line);
-    background: rgba(255,255,255,.012);
-    padding: 10px 12px;
-    position: relative;
-  }
-  .ecg-head-row {
-    display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
-    color: var(--dim); margin-bottom: 6px;
-  }
-  .ecg-head-row .live {
-    color: var(--accent);
-    display: flex; align-items: center; gap: 6px;
-  }
-  .ecg-head-row .live::before {
-    content: ""; width: 5px; height: 5px; border-radius: 50%;
-    background: var(--accent); animation: pulse 1.2s infinite;
-  }
+  .ecg { margin-top: 22px; border: 1px solid var(--line); background: rgba(255,255,255,.012); padding: 10px 12px; position: relative; }
+  .ecg-head-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  .ecg-head-row .live { color: var(--accent); display: flex; align-items: center; gap: 6px; }
+  .ecg-head-row .live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
   #ecg-svg {
-    display: block; width: 100%; height: 160px;
-    background:
-      repeating-linear-gradient(0deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px),
-      repeating-linear-gradient(90deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px);
+    display: block; width: 100%; height: 140px;
+    background: repeating-linear-gradient(0deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px), repeating-linear-gradient(90deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px);
   }
   #ecg-trace { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #ecg-grid { fill: none; stroke: rgba(255,255,255,.04); stroke-width: 1; }
   #ecg-blip { fill: var(--accent); }
 
-  .status-grid {
+  /* ── HRV Panel ── */
+  #hrv-panel {
     margin-top: 18px;
-    display: grid; grid-template-columns: 1fr 1fr;
-    gap: 1px;
-    background: var(--line);
     border: 1px solid var(--line);
+    padding: 16px;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px);
+    transition: opacity .3s, transform .3s, visibility .3s;
   }
-  .status-cell {
-    background: var(--bg);
-    padding: 12px 14px;
-  }
-  .status-cell .lbl {
-    font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
-    color: var(--dim); margin-bottom: 6px;
-  }
-  .status-cell .val {
-    font-family: var(--mono); font-size: 20px; color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-  .status-cell .val.dim { color: var(--dim); }
-  .status-cell .val small { font-size: 11px; color: var(--dim); margin-left: 4px; }
-  #warn-val { font-size: 12px; color: var(--warn); line-height: 1.4; }
-  #warn-val:empty::before { content: "none"; color: var(--ok); font-family: var(--mono); font-size: 11px; letter-spacing: .1em; }
-  #warn-val .w { display: block; padding: 2px 0; }
-  #warn-val .w::before { content: "▸ "; color: var(--warn); }
+  #hrv-panel.on { opacity: 1; visibility: visible; transform: translateY(0); }
+  #hrv-panel .lbl { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+  #hrv-val { font-family: var(--mono); font-size: 32px; color: var(--text); font-variant-numeric: tabular-nums; }
+  #hrv-val small { font-size: 14px; color: var(--dim); margin-left: 4px; }
 
+  /* ── Controls (Bottom) ── */
   .controls {
-    position: absolute; bottom: 24px; left: 50%;
+    position: absolute; bottom: 32px; left: 50%;
     transform: translateX(-50%);
-    display: flex; gap: 2px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    opacity: 0; transition: opacity .6s ease 1s;
+    display: flex; gap: 12px;
+    opacity: 0; transition: opacity .6s ease;
+    pointer-events: auto;
   }
   .controls.on { opacity: 1; }
-  .controls button {
-    padding: 10px 22px;
-    font-size: 12px; font-weight: 500; letter-spacing: .04em;
-    background: var(--bg); color: var(--text);
-    transition: background .15s, color .15s;
+  .btn-pill {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--dim);
+    display: grid; place-items: center;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .05em;
+    transition: border-color .2s, color .2s, background .2s;
   }
-  .controls button:hover:not(:disabled) { background: #14171c; }
-  .controls button.primary { color: var(--accent); }
-  .controls button:disabled { color: var(--dim); cursor: default; }
+  .btn-pill:hover { border-color: var(--text); color: var(--text); }
+  .btn-pill.primary { border-color: var(--accent); color: var(--accent); }
+  .btn-pill.primary:hover { background: rgba(229,72,77,.1); }
+  .btn-pill:disabled { opacity: .3; cursor: default; border-color: var(--line); color: var(--dim); }
 
-  .credit {
-    position: absolute; bottom: 8px; right: 12px;
-    font-size: 10px; color: var(--dim);
-    font-family: var(--mono); letter-spacing: .06em;
-  }
-
+  /* ── Standby ── */
   #standby {
     position: absolute; inset: 0;
     display: grid; place-items: center;
-    background: rgba(8,9,11,.88);
-    backdrop-filter: blur(2px);
+    background: rgba(0,0,0,.85);
+    backdrop-filter: blur(4px);
     opacity: 0; visibility: hidden;
     transition: opacity .5s, visibility .5s;
     z-index: 10;
   }
   #standby.on { opacity: 1; visibility: visible; }
   .standby-inner { text-align: center; font-family: var(--mono); }
-  .standby-line {
-    width: 200px; height: 1px;
-    background: var(--line);
-    margin: 0 auto 20px;
-    position: relative; overflow: hidden;
-  }
-  .standby-line::after {
-    content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent);
-    animation: sweep 2.4s linear infinite;
-  }
+  .standby-line { width: 200px; height: 1px; background: var(--line); margin: 0 auto 20px; position: relative; overflow: hidden; }
+  .standby-line::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: sweep 2.4s linear infinite; }
   @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
-  .standby-text {
-    font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
-    color: var(--dim);
-  }
-  .standby-hint {
-    margin-top: 12px; font-size: 11px; color: var(--dim);
-    letter-spacing: .06em;
-  }
+  .standby-text { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); margin-bottom: 24px; }
+  .btn-wake { padding: 10px 24px; border: 1px solid var(--line); color: var(--text); font-size: 12px; letter-spacing: .1em; transition: background .2s, border-color .2s; }
+  .btn-wake:hover { background: #1a1e24; border-color: var(--dim); }
 
   video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .startup-label .dots::after { animation: none; content: "..."; }
-    #mesh { transition: none; }
+    #mesh, #display, #hrv-panel { transition: none; }
   }
 </style>
 </head>
@@ -326,24 +222,18 @@
         <circle class="ecg-head" id="ecg-head" cx="0" cy="90" r="4" opacity="0"/>
       </svg>
     </div>
-
     <div class="startup-action">
-      <div class="startup-label">
-        <span id="action-text">Checking device compatibility</span><span class="dots" id="action-dots"></span>
-      </div>
+      <div class="startup-label"><span id="action-text">Checking device compatibility</span><span class="dots" id="action-dots"></span></div>
       <div class="startup-value" id="action-value"></div>
     </div>
-
     <div class="startup-grade" id="startup-grade">
       <span class="lbl">Rating</span>
       <span class="grade" id="grade">—</span>
     </div>
-
     <div class="startup-fixes" id="startup-fixes">
       <strong>Fix these first</strong>
       <ul id="fix-list"></ul>
     </div>
-
     <div class="startup-actions" id="startup-actions">
       <button class="primary" id="startup-go" disabled>Start measuring</button>
       <button id="startup-retry" hidden>Retry</button>
@@ -378,19 +268,9 @@
         </svg>
       </div>
 
-      <div class="status-grid">
-        <div class="status-cell">
-          <div class="lbl">HRV</div>
-          <div class="val" id="hrv-val">— <small>ms</small></div>
-        </div>
-        <div class="status-cell">
-          <div class="lbl">Signal</div>
-          <div class="val" style="font-size:12px"><div id="qbar" style="height:2px;background:var(--accent);width:0;transition:width .4s"></div></div>
-        </div>
-        <div class="status-cell" style="grid-column:1/-1">
-          <div class="lbl">Warnings</div>
-          <div id="warn-val"></div>
-        </div>
+      <div id="hrv-panel">
+        <div class="lbl">HRV</div>
+        <div id="hrv-val">— <small>ms</small></div>
       </div>
     </div>
 
@@ -398,17 +278,16 @@
       <div class="standby-inner">
         <div class="standby-line"></div>
         <div class="standby-text">standby</div>
-        <div class="standby-hint">camera released</div>
+        <button class="btn-wake" id="btn-wake">resume</button>
       </div>
     </div>
 
     <div class="controls" id="controls">
-      <button class="primary" id="btn-start">start</button>
-      <button id="btn-stop">stop</button>
-      <button id="btn-export">export</button>
+      <button class="btn-pill primary" id="btn-start" title="Start">▶</button>
+      <button class="btn-pill" id="btn-stop" title="Stop" disabled>■</button>
+      <button class="btn-pill" id="btn-hrv" title="Toggle HRV" disabled>HRV</button>
+      <button class="btn-pill" id="btn-export" title="Export CSV" disabled>CSV</button>
     </div>
-
-    <div class="credit">Rachit Ranade</div>
   </div>
 </div>
 
@@ -640,10 +519,7 @@ function computeHRV(beats, tNow) {
   return { rmssd, raw, floor, sdnn, n: good.length, frac: Math.min(1, cover), hr: 60 / mean };
 }
 
-/* ═══════════════════════════════════════════════
-   SOUND — every interaction is now audible.
-   A tiny synth: tone(freq, dur, gain, targetFreq?, delay?, type?)
-   ═══════════════════════════════════════════════ */
+/* ── Sound (Synced) ── */
 const Snd = (() => {
   let ctx = null, muted = false, master = null;
   const ensure = () => {
@@ -652,7 +528,7 @@ const Snd = (() => {
     if (!A) return;
     ctx = new A();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = 0.6;
     master.connect(ctx.destination);
   };
   addEventListener('pointerdown', ensure, { passive: true });
@@ -672,24 +548,22 @@ const Snd = (() => {
     o.connect(g); g.connect(master);
     o.start(t); o.stop(t + d + 0.03);
   }
-  function chord(notes, d, v, delay) {
-    notes.forEach((f, i) => tone(f, d, v, null, (delay || 0) + i * 0.06));
-  }
+  function chord(notes, d, v, delay) { notes.forEach((f, i) => tone(f, d, v, null, (delay || 0) + i * 0.06)); }
   return {
-    toggle() { muted = !muted; if (!muted) Snd.tick(); },
-    // boot
+    toggle() { muted = !muted; },
     step() { tone(620, 0.08, 0.035, null, 0, 'sine'); },
     stepOk() { tone(880, 0.14, 0.05, null, 0, 'sine'); tone(1180, 0.14, 0.03, null, 0.05); },
     warn() { tone(520, 0.12, 0.035, 460); tone(390, 0.18, 0.03, 340, 0.08); },
     ok() { chord([523, 659, 784], 0.5, 0.05); },
     bad() { tone(200, 0.22, 0.06, 110, 0, 'sawtooth'); tone(140, 0.32, 0.05, 80, 0.15, 'sawtooth'); },
-    // startup reveal
     reveal() { tone(220, 0.6, 0.05, 440, 0, 'sine'); tone(330, 0.5, 0.03, 660, 0.08, 'sine'); },
     slide() { tone(140, 0.9, 0.04, 180, 0, 'sine'); },
     display() { chord([440, 554, 659, 880], 0.6, 0.04, 0); },
-    // live
-    beat() { tone(82, 0.15, 0.13, 46, 0, 'sine'); tone(64, 0.13, 0.07, 40, 0.17, 'sine'); },
-    // controls
+    beat() { 
+      // Deep bass thud to match heartbeat
+      tone(45, 0.25, 0.4, 35, 0, 'sine'); 
+      tone(60, 0.15, 0.2, 40, 0.02, 'sine'); 
+    },
     tick() { tone(1200, 0.04, 0.02, null, 0, 'square'); },
     start() { chord([392, 523, 659], 0.28, 0.06); },
     stop() { tone(440, 0.2, 0.05, 220, 0, 'sine'); tone(330, 0.24, 0.04, 165, 0.1); },
@@ -971,128 +845,168 @@ startupGo.onclick = () => {
    ═══════════════════════════════════════════════ */
 const video = $('video'), work = document.createElement('canvas');
 const wctx = work.getContext('2d', { willReadFrequently: true });
-const tiny = document.createElement('canvas'), tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));
 const engine = new Engine();
 
 const meshCanvas = $('mesh'), meshCtx = meshCanvas.getContext('2d');
-const meshState = {
-  dots: [], cols: 0, rows: 0, W: 0, H: 0, t: 0,
-  pulsePhase: 0, pulseAmp: 0,
-  moveAmp: 0,
-  lightPhase: 0, lightAmp: 0,
-  baseR: 1.6,
-};
+let meshPoints = [];
+let meshEdges = [];
+
+// Generate a 3D-ish face mesh manually
+function generateFaceMesh() {
+  const cx = 0.5, cy = 0.5;
+  const rx = 0.25, ry = 0.35;
+  
+  meshPoints = [];
+  meshEdges = [];
+  
+  // A grid of points with depth mapped to a sphere
+  const rings = 14;
+  const segments = 18;
+  const points = [];
+  
+  // Center point for nose
+  points.push({ x: 0, y: 0, z: 1, id: 0 });
+  
+  for (let r = 1; r <= rings; r++) {
+    const rad = r / rings;
+    for (let s = 0; s < segments; s++) {
+      const angle = (s / segments) * Math.PI * 2;
+      // Flatten the sphere into a face shape
+      let px = Math.cos(angle) * rad;
+      let py = Math.sin(angle) * rad;
+      let pz = Math.sqrt(Math.max(0, 1 - rad * rad));
+      
+      // Stretch for face
+      px *= 1.0;
+      py *= 1.3;
+      // Add nose bump
+      if (py > 0.1 && Math.abs(px) < 0.2) pz += 0.3;
+      // Add brow ridge
+      if (py > 0.2 && py < 0.4 && Math.abs(px) < 0.5) pz += 0.1;
+      
+      points.push({ x: px, y: py, z: pz, id: points.length });
+    }
+  }
+  
+  // Connect edges
+  // Center to first ring
+  for (let s = 0; s < segments; s++) {
+    meshEdges.push([0, 1 + s]);
+  }
+  // Ring connections
+  for (let r = 1; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const cur = 1 + (r - 1) * segments + s;
+      const next = 1 + (r - 1) * segments + (s + 1) % segments;
+      const inner = 1 + (r - 2) * segments + s;
+      
+      meshEdges.push([cur, next]);
+      if (r > 1) {
+        meshEdges.push([cur, inner]);
+      }
+    }
+  }
+  
+  // Convert points to screen coords
+  const W = meshCanvas.clientWidth;
+  const H = meshCanvas.clientHeight;
+  
+  meshPoints = points.map(p => {
+    // Rotate slightly
+    const angle = 0.2;
+    const px = p.x * Math.cos(angle) - p.z * Math.sin(angle);
+    const pz = p.x * Math.sin(angle) + p.z * Math.cos(angle);
+    
+    return {
+      x: W * 0.35 + px * W * 0.25,
+      y: H * 0.5 + p.y * H * 0.35,
+      z: pz,
+      px: px, py: p.y, pz: pz,
+      depth: (pz + 1) / 2
+    };
+  });
+}
+
+function buildMesh() {
+  const c = meshCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
+  c.width = Math.round(c.clientWidth * dpr);
+  c.height = Math.round(c.clientHeight * dpr);
+  meshCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  generateFaceMesh();
+}
+addEventListener('resize', () => { buildMesh(); });
+
+function drawMesh(nowMs) {
+  const c = meshCtx, W = meshCanvas.clientWidth, H = meshCanvas.clientHeight;
+  if (!W || !H) return;
+  c.clearRect(0, 0, W, H);
+  
+  // Background glow
+  const cx = W * 0.35, cy = H * 0.5;
+  const bg = c.createRadialGradient(cx, cy, 10, cx, cy, W * 0.4);
+  bg.addColorStop(0, 'rgba(46,230,214,0.03)');
+  bg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+
+  // Update points based on time (slight breathing)
+  const t = nowMs * 0.001;
+  
+  // Draw edges
+  c.strokeStyle = 'rgba(200, 200, 200, 0.25)';
+  c.lineWidth = 1;
+  c.beginPath();
+  for (const [a, b] of meshEdges) {
+    const p1 = meshPoints[a];
+    const p2 = meshPoints[b];
+    if (!p1 || !p2) continue;
+    c.moveTo(p1.x, p1.y);
+    c.lineTo(p2.x, p2.y);
+  }
+  c.stroke();
+
+  // Draw points
+  for (let i = 0; i < meshPoints.length; i++) {
+    const p = meshPoints[i];
+    const r = 1.5 + p.depth * 2;
+    
+    // Pulse effect on top points
+    let isPulsing = false;
+    if (curOk && p.py < -0.4 && Math.sin(t * 5) > 0) {
+      isPulsing = true;
+    }
+    
+    c.fillStyle = isPulsing ? 'var(--cyan)' : 'rgba(200,200,200,0.6)';
+    if (isPulsing) {
+      c.shadowBlur = 10;
+      c.shadowColor = 'var(--cyan)';
+    } else {
+      c.shadowBlur = 0;
+    }
+    
+    c.beginPath();
+    c.arc(p.x, p.y, isPulsing ? r * 1.5 : r, 0, 6.2832);
+    c.fill();
+  }
+  c.shadowBlur = 0;
+}
 
 let running = false, gen = 0, detector = null;
 let lastDet = 0, detEvery = 500, target = null, cur = null, noFaceSince = null, lostReset = false;
 let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = null, flagUntil = 0, mv = [];
 let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
-let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
-let clk = null, beatsT = [], tlPulse = null, tlMx = 1, flashAt = -1e9, wasOk = false, hrHidden = false, curOk = false, curBpm = 60;
+let dark = false, warnKey = '', warnAt = -1e9;
+let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden = false, curOk = false, curBpm = 60;
+let showHRV = false;
 const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
-
-function buildMesh() {
-  const c = meshCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
-  meshState.W = c.clientWidth; meshState.H = c.clientHeight;
-  c.width = Math.round(meshState.W * dpr);
-  c.height = Math.round(meshState.H * dpr);
-  meshCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const W = meshState.W, H = meshState.H;
-  const spacing = Math.max(9, Math.round(W / 95));
-  const cols = Math.floor(W / spacing), rows = Math.floor(H / spacing);
-  meshState.cols = cols; meshState.rows = rows;
-  meshState.dots = [];
-  const cx = W * 0.32, cy = H * 0.5;
-  const rx = Math.min(W * 0.22, 260), ry = Math.min(H * 0.42, 340);
-  for (let r = 0; r < rows; r++) {
-    for (let col = 0; col < cols; col++) {
-      const px = col * spacing + (r % 2 ? spacing * 0.5 : 0);
-      const py = r * spacing;
-      const dx = (px - cx) / rx, dy = (py - cy) / ry;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > 1) continue;
-      const depth = 1 - Math.sqrt(d2);
-      meshState.dots.push({
-        x: px, y: py,
-        nx: (px - cx) / rx, ny: (py - cy) / ry,
-        depth,
-        seed: Math.random() * 6.283,
-        baseAlpha: 0.25 + depth * 0.55,
-      });
-    }
-  }
-}
-addEventListener('resize', () => { buildMesh(); });
 
 function meshLoop(nowMs) {
   requestAnimationFrame(meshLoop);
   if (!$('app').classList.contains('on')) return;
-  const dt = Math.min(0.05, (nowMs - (meshState.t || nowMs)) / 1000);
-  meshState.t = nowMs;
-  drawMesh(dt);
+  drawMesh(nowMs);
 }
 requestAnimationFrame(meshLoop);
-
-function drawMesh(dt) {
-  const c = meshCtx, W = meshState.W, H = meshState.H;
-  c.clearRect(0, 0, W, H);
-
-  const bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, 'rgba(229,72,77,0.02)');
-  bg.addColorStop(0.5, 'rgba(229,72,77,0.05)');
-  bg.addColorStop(1, 'rgba(229,72,77,0.02)');
-  c.fillStyle = bg;
-  c.fillRect(W * 0.05, 0, W * 0.55, H);
-
-  meshState.pulsePhase += dt / (beat.per / 1000);
-  if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
-  const pulseY = 0.78;
-  const pulseT = meshState.pulsePhase;
-
-  meshState.moveAmp *= Math.pow(0.4, dt);
-  meshState.lightAmp *= Math.pow(0.5, dt);
-  if (meshState.lightAmp < 0.01) meshState.lightAmp = 0;
-
-  for (const d of meshState.dots) {
-    let r = meshState.baseR * (0.6 + d.depth * 0.9);
-    let a = d.baseAlpha;
-    r *= 1 + 0.06 * Math.sin(meshState.t * 0.001 + d.seed);
-
-    if (curOk && meshState.pulsePhase > 0) {
-      const dy = d.ny - (pulseY - 0.85);
-      const phase = pulseT;
-      const wave = Math.exp(-Math.pow((dy - (1 - phase)) * 6, 2));
-      r += wave * 2.2;
-      a += wave * 0.5;
-    }
-
-    if (meshState.moveAmp > 0.01) {
-      r += meshState.moveAmp * 2.4 * (0.7 + d.depth * 0.6);
-      a += meshState.moveAmp * 0.3;
-    }
-
-    if (meshState.lightAmp > 0.01) {
-      const dist = Math.hypot(d.nx, d.ny);
-      const phase = (meshState.lightPhase - dist * 1.4) % 1;
-      if (phase > 0 && phase < 0.35) {
-        const w = Math.exp(-Math.pow((phase - 0.18) * 8, 2));
-        r += w * 1.8 * meshState.lightAmp;
-        a += w * 0.5 * meshState.lightAmp;
-      }
-    }
-
-    const bright = Math.min(1, a);
-    const rc = Math.round(120 + 135 * bright);
-    const gc = Math.round(30 + 42 * bright);
-    const bc = Math.round(40 + 37 * bright);
-    c.fillStyle = `rgba(${rc},${gc},${bc},${Math.min(1, a).toFixed(3)})`;
-    c.beginPath();
-    c.arc(d.x, d.y, Math.max(0.5, r), 0, 6.2832);
-    c.fill();
-  }
-}
 
 function revealMesh() {
   buildMesh();
@@ -1120,6 +1034,7 @@ function startApp(stream, det) {
   $('btn-start').disabled = true;
   $('btn-stop').disabled = false;
   $('btn-export').disabled = false;
+  $('btn-hrv').disabled = false;
   $('standby').classList.remove('on');
   schedule(g);
 }
@@ -1146,6 +1061,15 @@ $('btn-stop').onclick = () => {
   $('btn-start').disabled = false;
   $('btn-stop').disabled = true;
   $('btn-export').disabled = true;
+  $('btn-hrv').disabled = true;
+  $('hrv-panel').classList.remove('on');
+  showHRV = false;
+};
+$('btn-wake').onclick = () => {
+  Snd.wake();
+  $('standby').classList.remove('on');
+  $('btn-start').disabled = false;
+  $('btn-stop').disabled = true;
 };
 $('btn-export').onclick = () => {
   Snd.export_();
@@ -1153,6 +1077,11 @@ $('btn-export').onclick = () => {
   for (const r of rows) all.push({ type: 'reading', ...r });
   for (const r of rawRows) all.push({ type: 'raw', ...r });
   if (all.length) download('rppg-data.csv', all);
+};
+$('btn-hrv').onclick = () => {
+  Snd.tick();
+  showHRV = !showHRV;
+  $('hrv-panel').classList.toggle('on', showHRV);
 };
 
 async function lockCamera(tr) {
@@ -1243,7 +1172,7 @@ function onFrame(now, meta) {
   if (noFaceSince !== null && ts - noFaceSince >= 3) { setHidden(true); }
   if (!cur) {
     if (!lostReset) { resetSignal(); lostReset = true; }
-    setWarns([]); return;
+    return;
   }
   lostReset = false;
   const rois = faceRois(cur, W, H), ms = rois.map(r => sampleRoi(...r));
@@ -1251,33 +1180,19 @@ function onFrame(now, meta) {
   mv.push({ t: ts, x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 }); while (mv[0].t < ts - 1) mv.shift();
   const d = Math.hypot(mv.at(-1).x - mv[0].x, mv.at(-1).y - mv[0].y) / cur.w;
   if (d > 0.12) {
-    flagUntil = ts + 1.5; moveUntil = ts + 1.5;
-    meshState.moveAmp = Math.min(1, meshState.moveAmp + 0.4);
+    flagUntil = ts + 1.5;
   }
   if (d > 0.35) resetSignal();
   const lum = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2];
   if (prevLum !== null) {
     const j = Math.abs(lum - prevLum) / prevLum;
     if (j > 0.10) {
-      resetSignal(); flagUntil = ts + 2; jumpUntil = ts + 2;
-      meshState.lightAmp = 1; meshState.lightPhase = 0;
+      resetSignal(); flagUntil = ts + 2;
     } else if (j > 0.04) {
-      flagUntil = ts + 2; jumpUntil = ts + 2;
-      meshState.lightAmp = 0.7; meshState.lightPhase = 0;
+      flagUntil = ts + 2;
     }
   }
   prevLum = lum; engine.add(ts, ms);
-  if (frame % 6 === 0) {
-    tctx.drawImage(work, 0, 0, 16, 9); const td = tctx.getImageData(0, 0, 16, 9).data; let sum = 0;
-    for (let i = 0; i < td.length; i += 4) sum += 0.299 * td[i] + 0.587 * td[i + 1] + 0.114 * td[i + 2];
-    frameLumS = frameLumS < 0 ? sum / 144 : frameLumS * 0.8 + sum / 144 * 0.2;
-    faceLumS = faceLumS < 0 ? lum : faceLumS * 0.8 + lum * 0.2;
-    if (!dark && (frameLumS < 70 || faceLumS < 40)) {
-      dark = true;
-      meshState.lightAmp = 1; meshState.lightPhase = 0;
-    } else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
-  }
-  updateWarns(ts);
   rawRows.push({ t: ts.toFixed(3), r: m[0].toFixed(2), g: m[1].toFixed(2), b: m[2].toFixed(2) });
   if (rawRows.length > 30000) rawRows.splice(0, 3000);
 
@@ -1300,10 +1215,7 @@ function handleEstimate(res, ts) {
   const pmEl = $('seg-pm');
   pmEl.textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '±--';
   pmEl.classList.toggle('low', !plausible);
-  if (!hrHidden) {
-    $('qbar').style.width = Math.round(res.quality * 100) + '%';
-    $('qbar').style.background = ok ? 'var(--accent)' : 'var(--line)';
-  }
+  
   wasOk = ok; curOk = ok; curBpm = res.bpm;
   const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
   updateBeats(pdx, res.bpm, ok, fb);
@@ -1451,20 +1363,6 @@ function ecgTick(nowMs) {
   ecgBlip.setAttribute('opacity', curOk ? '0.9' : '0.3');
 }
 
-function updateWarns(ts) {
-  const w = [];
-  if (ts < moveUntil) w.push('too much movement');
-  else if (ts < jumpUntil) w.push('lighting is changing');
-  if (dark) w.push('not enough light');
-  setWarns(w);
-}
-function setWarns(w) {
-  const key = w.join('|'); if (key === warnKey) return;
-  const added = w.some(t => !warnKey.split('|').includes(t)); warnKey = key;
-  $('warn-val').innerHTML = w.map(t => `<span class="w">${t}</span>`).join('');
-  if (added && performance.now() - warnAt > 6000) { warnAt = performance.now(); Snd.warn(); }
-}
-
 let loopLast = 0;
 function loop(nowMs) {
   requestAnimationFrame(loop);
@@ -1472,11 +1370,9 @@ function loop(nowMs) {
   if (!running) { loopLast = nowMs; return; }
   const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
   if (beat.on && nowMs >= beat.at) {
-    flashAt = nowMs; Snd.beat();
-    meshState.pulsePhase = 0;
+    Snd.beat();
     beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
   }
-  if (meshState.lightAmp > 0) meshState.lightPhase += dt * 1.6;
   ecgTick(nowMs);
 }
 requestAnimationFrame(loop);
