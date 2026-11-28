@@ -94,6 +94,19 @@
 
   #stage { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 
+  /* Background Blur Layer */
+  #bg-blur {
+    position: absolute; inset: 0;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    background: rgba(0,0,0,0.5);
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  #app.on #bg-blur { opacity: 1; }
+
   #bg-mesh {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     display: block; z-index: 0;
@@ -104,28 +117,42 @@
   #display {
     position: relative;
     z-index: 2;
-    width: min(520px, 90vw);
-    background: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(10px);
+    width: min(480px, 85vw);
+    background: rgba(0, 0, 0, 0.4);
     border: 1px solid var(--line);
     padding: 32px;
     opacity: 0;
     transform: translateY(20px);
     transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s;
-    pointer-events: none;
+    pointer-events: auto;
   }
   #display.on { opacity: 1; transform: translateY(0); }
 
-  .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: center; }
+  .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: center; position: relative; }
+  
   .seg-frame {
     display: flex; gap: 6px;
     padding: 14px 18px;
     background: transparent;
     border: 1px solid var(--line);
     transition: border-color 0.3s, box-shadow 0.3s;
+    position: relative;
   }
   
-  /* Zone states for 7-segment frame */
+  /* Loading state for 7-segment */
+  .seg-frame.loading::after {
+    content: "";
+    position: absolute;
+    bottom: 0; left: 0; height: 2px; width: 100%;
+    background: var(--accent);
+    animation: loading-bar 3s linear forwards;
+  }
+  @keyframes loading-bar {
+    0% { width: 0; }
+    100% { width: 100%; }
+  }
+
+  /* Zone states */
   .seg-frame.zone-rest { border-color: var(--cyan); box-shadow: 0 0 15px rgba(46,230,214,0.1); }
   .seg-frame.zone-elev { border-color: var(--warn); box-shadow: 0 0 15px rgba(255,178,36,0.1); }
   .seg-frame.zone-high { border-color: var(--accent); box-shadow: 0 0 15px rgba(229,72,77,0.2); }
@@ -137,49 +164,34 @@
   .seg-digit svg { width: 100%; height: 100%; display: block; }
   .seg-digit .seg-live { position: absolute; inset: 0; }
   
-  .seg-unit { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; padding-bottom: 8px; text-align: left; }
+  .seg-unit { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; padding-bottom: 8px; text-align: left; min-width: 80px; }
   .seg-unit small { display: block; font-size: 10px; color: var(--dim); margin-top: 4px; letter-spacing: .12em; }
   .seg-pm { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: 4px; padding-bottom: 8px; min-width: 48px; display: block; margin-top: 4px; }
   .seg-pm.low { opacity: .3; }
 
-  /* ── Hospital ECG Monitor ── */
-  .ecg { margin-top: 24px; border: 1px solid var(--line); background: #050505; padding: 10px 12px; position: relative; }
-  .ecg-head-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
-  .ecg-head-row .live { color: var(--accent); display: flex; align-items: center; gap: 6px; transition: color 0.3s; }
-  .ecg-head-row .live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; transition: background 0.3s; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
-  
-  #ecg-svg {
-    display: block; width: 100%; height: 160px;
-    /* Hospital monitor grid: small squares 8px, large squares 40px */
-    background: 
-      repeating-linear-gradient(0deg, transparent 0, transparent 39px, rgba(255,255,255,0.05) 39px, rgba(255,255,255,0.05) 40px),
-      repeating-linear-gradient(90deg, transparent 0, transparent 39px, rgba(255,255,255,0.05) 39px, rgba(255,255,255,0.05) 40px),
-      repeating-linear-gradient(0deg, transparent 0, transparent 7px, rgba(255,255,255,0.015) 7px, rgba(255,255,255,0.015) 8px),
-      repeating-linear-gradient(90deg, transparent 0, transparent 7px, rgba(255,255,255,0.015) 7px, rgba(255,255,255,0.015) 8px);
-    transition: filter 0.4s ease;
+  /* HRV Display */
+  #hrv-row {
+    display: flex; align-items: baseline; justify-content: center; gap: 12px;
+    margin-top: 16px;
+    opacity: 0; visibility: hidden;
+    transition: opacity .3s, visibility .3s;
   }
-  
-  /* Blur effect when signal is not confident */
-  #ecg-svg.weak { filter: blur(3px); opacity: 0.5; }
+  #hrv-row.on { opacity: 1; visibility: visible; }
+  #hrv-row .lbl { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+  #hrv-val { font-family: var(--mono); font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
+  #hrv-val small { font-size: 12px; color: var(--dim); margin-left: 4px; }
 
-  #ecg-trace { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
-  #ecg-blip { fill: var(--cyan); transition: fill 0.3s; }
-
-  /* ── Controls (Bottom) ── */
-  .controls {
-    position: absolute; bottom: 32px; left: 50%;
-    transform: translateX(-50%);
-    display: flex; gap: 12px;
-    opacity: 0; transition: opacity .6s ease;
-    pointer-events: auto; z-index: 5;
+  /* Inline Controls */
+  .inline-controls {
+    display: flex; gap: 8px; justify-content: center;
+    margin-top: 24px; padding-top: 16px;
+    border-top: 1px solid var(--line);
   }
-  .controls.on { opacity: 1; }
   .btn-pill {
-    padding: 0 18px; height: 44px;
+    padding: 0 16px; height: 40px;
     border-radius: 99px;
     border: 1px solid var(--line);
-    background: rgba(0,0,0,0.6);
+    background: transparent;
     color: var(--dim);
     display: grid; place-items: center;
     font-family: var(--mono); font-size: 11px; letter-spacing: .05em;
@@ -188,6 +200,7 @@
   .btn-pill:hover { border-color: var(--text); color: var(--text); background: #14171c; }
   .btn-pill.primary { border-color: var(--accent); color: var(--accent); }
   .btn-pill.primary:hover { background: rgba(229,72,77,.1); }
+  .btn-pill.active { border-color: var(--cyan); color: var(--cyan); background: rgba(46,230,214,0.05); }
   .btn-pill:disabled { opacity: .3; cursor: default; border-color: var(--line); color: var(--dim); background: transparent; }
 
   /* ── Standby ── */
@@ -252,6 +265,7 @@
 <div id="app">
   <div id="stage">
     <canvas id="bg-mesh"></canvas>
+    <div id="bg-blur"></div>
 
     <div id="display">
       <div class="seg-row">
@@ -263,15 +277,17 @@
         <div class="seg-unit" id="seg-label">bpm<span id="seg-pm" class="seg-pm low">±--</span></div>
       </div>
 
-      <div class="ecg">
-        <div class="ecg-head-row">
-          <span>pulse</span>
-          <span class="live" id="ecg-live-label">live</span>
-        </div>
-        <svg id="ecg-svg" viewBox="0 0 600 160" preserveAspectRatio="none">
-          <path id="ecg-trace"></path>
-          <circle id="ecg-blip" r="3" opacity="0"/>
-        </svg>
+      <div id="hrv-row">
+        <span class="lbl">HRV</span>
+        <span id="hrv-val">— <small>ms</small></span>
+      </div>
+
+      <div class="inline-controls">
+        <button class="btn-pill primary" id="btn-start" title="Start">▶ START</button>
+        <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
+        <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
+        <button class="btn-pill" id="btn-hrv" title="Toggle HRV">HRV</button>
+        <button class="btn-pill" id="btn-export" title="Export CSV" disabled>CSV</button>
       </div>
     </div>
 
@@ -281,13 +297,6 @@
         <div class="standby-text">standby</div>
         <button class="btn-wake" id="btn-wake">resume</button>
       </div>
-    </div>
-
-    <div class="controls" id="controls">
-      <button class="btn-pill primary" id="btn-start" title="Start">▶ START</button>
-      <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
-      <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
-      <button class="btn-pill" id="btn-export" title="Export CSV" disabled>CSV</button>
     </div>
   </div>
 </div>
@@ -525,7 +534,7 @@ function computeHRV(beats, tNow) {
    ═══════════════════════════════════════════════ */
 const Snd = (() => {
   let ctx = null, muted = false, master = null;
-  let soundMode = 'heart'; // 'heart' or 'beep'
+  let soundMode = 'heart';
   const ensure = () => {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext;
@@ -559,28 +568,25 @@ const Snd = (() => {
     getSoundMode() { return soundMode; },
     step() { tone(620, 0.08, 0.035, null, 0, 'sine'); },
     stepOk() { tone(880, 0.14, 0.05, null, 0, 'sine'); tone(1180, 0.14, 0.03, null, 0.05); },
-    warn() { tone(520, 0.12, 0.035, 460); tone(390, 0.18, 0.03, 340, 0.08); },
+    warn() { tone(520, 0.12, 0.1, 460); tone(390, 0.18, 0.1, 340, 0.08); },
     ok() { chord([523, 659, 784], 0.5, 0.05); },
-    bad() { tone(200, 0.22, 0.06, 110, 0, 'sawtooth'); tone(140, 0.32, 0.05, 80, 0.15, 'sawtooth'); },
+    bad() { tone(200, 0.22, 0.1, 110, 0, 'sawtooth'); tone(140, 0.32, 0.1, 80, 0.15, 'sawtooth'); },
     reveal() { tone(220, 0.6, 0.05, 440, 0, 'sine'); tone(330, 0.5, 0.03, 660, 0.08, 'sine'); },
-    slide() { tone(140, 0.9, 0.04, 180, 0, 'sine'); },
-    display() { chord([440, 554, 659, 880], 0.6, 0.04, 0); },
+    loading() { tone(440, 0.1, 0.05, 880, 0, 'sine'); },
     
-    // Heartbeat modes
-    beat() { 
+    beat(hasNumber) { 
+      if (muted || !hasNumber) return;
       if (soundMode === 'heart') {
-        // Deep bass thud
-        tone(45, 0.3, 0.7, 30, 0, 'sine'); 
-        tone(60, 0.15, 0.3, 40, 0.03, 'sine'); 
+        tone(45, 0.3, 0.8, 30, 0, 'sine'); 
+        tone(60, 0.15, 0.4, 40, 0.03, 'sine'); 
       } else {
-        // Hospital monitor beep (short, high pitched)
-        tone(880, 0.08, 0.15, null, 0, 'sine');
+        tone(880, 0.08, 0.2, null, 0, 'sine');
       }
     },
     
     alarm() {
-      tone(880, 0.1, 0.25, 880, 0, 'square');
-      tone(880, 0.1, 0.25, 880, 0.15, 'square');
+      tone(880, 0.1, 0.3, 880, 0, 'square');
+      tone(880, 0.1, 0.3, 880, 0.15, 'square');
     },
     tick() { tone(1200, 0.04, 0.02, null, 0, 'square'); },
     start() { chord([392, 523, 659], 0.28, 0.06); },
@@ -883,7 +889,10 @@ let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = n
 let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
 let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
 let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden = false, curOk = false, curBpm = 60, curSigma = 0;
-const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
+let displayHRV = false;
+let isLoading = false;
+let beat = { on: false, at: 0, per: 800 };
+const rows = [], rawRows = [];
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
 function buildMesh() {
@@ -924,30 +933,36 @@ function drawMesh(nowMs) {
   meshState.moveAmp *= 0.95;
   meshState.lightAmp *= 0.95;
 
-  const cx = W / 2, cy = H / 2;
-  const maxDist = Math.sqrt(cx*cx + cy*cy);
+  // Heart chambers mapping (Left/Right Ventricles) - wave spreads from two points
+  const cx1 = W * 0.4, cy1 = H * 0.55; // Left chamber
+  const cx2 = W * 0.6, cy2 = H * 0.55; // Right chamber
+  const maxDist = Math.sqrt(W*W + H*H) / 2;
 
   for (const d of meshState.dots) {
     let r = meshState.baseR;
     let a = d.baseAlpha;
     
+    // Heartbeat wave mimicking blood pumping (less reactive)
     if (curOk && meshState.pulsePhase > 0) {
-      const dist = Math.hypot(d.x - cx, d.y - cy) / maxDist;
-      const phase = (meshState.pulsePhase - dist * 1.5) % 1;
-      if (phase > 0 && phase < 0.4) {
-        const w = Math.exp(-Math.pow((phase - 0.2) * 6, 2));
-        r += w * 4;
-        a += w * 0.8;
+      const dist1 = Math.hypot(d.x - cx1, d.y - cy1) / maxDist;
+      const dist2 = Math.hypot(d.x - cx2, d.y - cy2) / maxDist;
+      const dist = Math.min(dist1, dist2);
+      const phase = (meshState.pulsePhase - dist * 1.2) % 1;
+      
+      if (phase > 0 && phase < 0.5) {
+        const w = Math.exp(-Math.pow((phase - 0.25) * 5, 2));
+        r += w * 2.5; // Less reactive
+        a += w * 0.5;
       }
     }
 
     if (meshState.moveAmp > 0.05) {
-      r += meshState.moveAmp * 6;
-      a += meshState.moveAmp * 0.5;
+      r += meshState.moveAmp * 4;
+      a += meshState.moveAmp * 0.4;
     }
 
     if (meshState.lightAmp > 0.05) {
-      const dist = Math.hypot(d.x - cx, d.y - cy) / maxDist;
+      const dist = Math.hypot(d.x - W/2, d.y - H/2) / maxDist;
       const phase = (meshState.lightPhase - dist * 2) % 1;
       if (phase > 0 && phase < 0.5) {
         const w = Math.exp(-Math.pow((phase - 0.25) * 6, 2));
@@ -973,7 +988,6 @@ requestAnimationFrame(meshLoop);
 function revealUI() {
   buildMesh();
   $('display').classList.add('on');
-  $('controls').classList.add('on');
   Snd.reveal();
 }
 
@@ -988,8 +1002,26 @@ function startApp(stream, det) {
   $('btn-stop').disabled = false;
   $('btn-export').disabled = false;
   $('btn-sound').disabled = false;
+  $('btn-hrv').disabled = false;
   $('standby').classList.remove('on');
+  
+  // Initial Loading state
+  startLoading();
   schedule(g);
+}
+
+function startLoading() {
+  isLoading = true;
+  const frame = $('seg-frame');
+  frame.classList.add('loading');
+  updateSegDisplay(null);
+  Snd.loading();
+  
+  setTimeout(() => {
+    isLoading = false;
+    frame.classList.remove('loading');
+    updateDisplayMode();
+  }, 3000);
 }
 
 $('btn-start').onclick = () => {
@@ -1009,13 +1041,13 @@ $('btn-stop').onclick = () => {
   resetSignal();
   cur = null;
   $('display').classList.remove('on');
-  $('controls').classList.remove('on');
   $('standby').classList.add('on');
   setTimeout(() => Snd.standby(), 400);
   $('btn-start').disabled = false;
   $('btn-stop').disabled = true;
   $('btn-export').disabled = true;
   $('btn-sound').disabled = true;
+  $('btn-hrv').disabled = true;
 };
 $('btn-wake').onclick = () => {
   Snd.wake();
@@ -1034,6 +1066,13 @@ $('btn-sound').onclick = () => {
   const mode = Snd.toggleSound();
   $('btn-sound').textContent = mode === 'heart' ? '♡ HEART' : '🔊 BEEP';
   Snd.tick();
+};
+$('btn-hrv').onclick = () => {
+  Snd.tick();
+  displayHRV = !displayHRV;
+  $('hrv-row').classList.toggle('on', displayHRV);
+  $('btn-hrv').classList.toggle('active', displayHRV);
+  updateDisplayMode();
 };
 
 async function lockCamera(tr) {
@@ -1158,13 +1197,22 @@ function onFrame(now, meta) {
       meshState.lightAmp = 1; meshState.lightPhase = 0;
     } else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
   }
+  
+  // Warning logic & sound
+  const isMoving = ts < moveUntil;
+  const isLightJump = ts < jumpUntil;
+  if ((isMoving || isLightJump || dark) && performance.now() - warnAt > 3000) {
+    warnAt = performance.now();
+    Snd.warn();
+  }
+
   rawRows.push({ t: ts.toFixed(3), r: m[0].toFixed(2), g: m[1].toFixed(2), b: m[2].toFixed(2) });
   if (rawRows.length > 30000) rawRows.splice(0, 3000);
 
-  if (ts - lastUi >= 1) {
+  if (!isLoading && ts - lastUi >= 1) {
     lastUi = ts; lastPulse = ts;
     const res = engine.estimate(); if (res) handleEstimate(res, ts);
-  } else if (curOk && ts - lastPulse >= 0.25) {
+  } else if (curOk && !isLoading && ts - lastPulse >= 0.25) {
     lastPulse = ts; const pd = engine.pulseData();
     if (pd) { updateBeats(pd, curBpm, true); planFromBeats(curBpm); }
   }
@@ -1184,13 +1232,12 @@ function handleEstimate(res, ts) {
   pmEl.textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '±--';
   pmEl.classList.toggle('low', !plausible);
 
-  $('ecg-svg').classList.toggle('weak', !ok);
-  
   wasOk = ok; curOk = ok;
   const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
   updateBeats(pdx, res.bpm, ok, fb);
-  if (ok) planFromBeats(res.bpm); else beat.on = false;
+  if (ok && !isLoading) planFromBeats(res.bpm); else beat.on = false;
   const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
+  $('hrv-val').innerHTML = h ? Math.round(h.rmssd) + ' <small>ms</small>' : '<span style="color:var(--dim)">— <small>ms</small></span>';
   rows.push({ time: new Date().toISOString(), bpm, raw_bpm: res.raw.toFixed(1), signal_pct: Math.round(res.quality * 100), plus_minus: res.sigma.toFixed(1),
     greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
     sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
@@ -1200,22 +1247,31 @@ function updateDisplayMode() {
   const bpm = Math.round(curBpm);
   const frame = $('seg-frame');
   
-  $('seg-label').childNodes[0].nodeValue = 'bpm';
-  updateSegDisplay(bpm >= 50 ? bpm : null);
-  
-  frame.className = 'seg-frame';
-  if (bpm >= 100) {
-    frame.classList.add('zone-alarm');
-    meshState.beatColor = 'rgba(229,72,77,';
-  } else if (bpm >= 80) {
-    frame.classList.add('zone-high');
-    meshState.beatColor = 'rgba(255,140,0,';
-  } else if (bpm >= 70) {
-    frame.classList.add('zone-elev');
-    meshState.beatColor = 'rgba(255,178,36,';
+  if (displayHRV) {
+    $('seg-label').childNodes[0].nodeValue = 'hrv';
+    const hVal = parseFloat($('hrv-val').textContent);
+    updateSegDisplay(!isNaN(hVal) ? hVal : null);
+    frame.className = 'seg-frame';
   } else {
-    frame.classList.add('zone-rest');
-    meshState.beatColor = 'rgba(46,230,214,';
+    $('seg-label').childNodes[0].nodeValue = 'bpm';
+    updateSegDisplay(bpm >= 50 && !isLoading ? bpm : null);
+    
+    if (!isLoading) {
+      frame.className = 'seg-frame';
+      if (bpm >= 100) {
+        frame.classList.add('zone-alarm');
+        meshState.beatColor = 'rgba(229,72,77,';
+      } else if (bpm >= 80) {
+        frame.classList.add('zone-high');
+        meshState.beatColor = 'rgba(255,140,0,';
+      } else if (bpm >= 70) {
+        frame.classList.add('zone-elev');
+        meshState.beatColor = 'rgba(255,178,36,';
+      } else {
+        frame.classList.add('zone-rest');
+        meshState.beatColor = 'rgba(46,230,214,';
+      }
+    }
   }
 }
 
@@ -1275,8 +1331,9 @@ function buildSegDigits() {
 function updateSegDisplay(num) {
   const digits = document.querySelectorAll('.seg-digit');
   let str;
-  if (num === null) str = '---';
+  if (num === null || isLoading) str = '---';
   else str = String(Math.round(num)).padStart(3, ' ').slice(-3);
+  
   for (let i = 0; i < 3; i++) {
     const ch = str[i];
     const el = digits[i];
@@ -1285,9 +1342,10 @@ function updateSegDisplay(num) {
     const live = el.querySelector('.seg-live');
     if (!live) continue;
     const active = on ? SEG_MAP[+ch] : [];
-    const color = curBpm >= 100 ? 'var(--accent)' : 
+    const color = displayHRV ? 'var(--cyan)' : 
+                 (curBpm >= 100 ? 'var(--accent)' : 
                  (curBpm >= 80 ? '#ff8c00' : 
-                 (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)'));
+                 (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)')));
     
     live.querySelectorAll('path').forEach(p => {
       p.setAttribute('fill', active.includes(+p.dataset.seg) ? color : 'transparent');
@@ -1297,99 +1355,19 @@ function updateSegDisplay(num) {
 buildSegDigits();
 updateSegDisplay(null);
 
-/* ── HOSPITAL ECG TRACE ── */
-const ecgSvg = $('ecg-svg'), ecgTrace = $('ecg-trace'), ecgBlip = $('ecg-blip');
-const ECG_W = 600, ECG_H = 160, ECG_POINTS = 240;
-const ecgBuffer = new Float32Array(ECG_POINTS);
-let ecgCursor = 0;
-
-// Synthesize a realistic P-QRS-T complex based on phase (0 to 1)
-function getEcgSample(phase) {
-  if (phase < 0) return 0;
-  
-  // P wave (atrial depolarization)
-  if (phase > 0.05 && phase < 0.15) {
-    const t = (phase - 0.05) / 0.10;
-    return Math.sin(t * Math.PI) * 0.08;
-  }
-  // Q wave (septal depolarization)
-  if (phase > 0.18 && phase < 0.22) {
-    const t = (phase - 0.18) / 0.04;
-    return -Math.sin(t * Math.PI) * 0.15;
-  }
-  // R wave (main ventricular depolarization)
-  if (phase > 0.20 && phase < 0.28) {
-    const t = (phase - 0.20) / 0.08;
-    return Math.sin(t * Math.PI) * 0.9;
-  }
-  // S wave (ventricular depolarization)
-  if (phase > 0.26 && phase < 0.32) {
-    const t = (phase - 0.26) / 0.06;
-    return -Math.sin(t * Math.PI) * 0.2;
-  }
-  // T wave (ventricular repolarization)
-  if (phase > 0.38 && phase < 0.55) {
-    const t = (phase - 0.38) / 0.17;
-    return Math.sin(t * Math.PI) * 0.18;
-  }
-  
-  return 0;
-}
-
-function ecgTick(nowMs) {
-  ecgCursor = (ecgCursor + 1) % ECG_POINTS;
-  let sample = 0;
-  
-  if (curOk && beat.on) {
-    // Calculate current phase based on actual beat timing
-    const timeSinceBeat = nowMs - beat.at;
-    const phase = timeSinceBeat / beat.per;
-    // Get the synthetic waveform for this phase
-    sample = getEcgSample(phase);
-  }
-  
-  // Add slight baseline wander and noise for realism
-  sample += Math.sin(nowMs * 0.002) * 0.02;
-  sample += (Math.random() - 0.5) * 0.01;
-
-  ecgBuffer[ecgCursor] = sample;
-
-  let d = '';
-  for (let i = 0; i < ECG_POINTS; i++) {
-    const idx = (ecgCursor + 1 + i) % ECG_POINTS;
-    const v = ecgBuffer[idx];
-    const x = (i / ECG_POINTS) * ECG_W;
-    const y = ECG_H * 0.5 - v * ECG_H * 0.38;
-    d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
-  }
-  ecgTrace.setAttribute('d', d);
-
-  const headX = ((ECG_POINTS - 1) / ECG_POINTS) * ECG_W;
-  const headY = ECG_H * 0.5 - ecgBuffer[ecgCursor] * ECG_H * 0.38;
-  ecgBlip.setAttribute('cx', headX);
-  ecgBlip.setAttribute('cy', headY);
-  ecgBlip.setAttribute('opacity', curOk ? '0.9' : '0.3');
-  
-  // Set trace color based on BPM
-  const traceColor = curBpm >= 100 ? 'var(--accent)' : 
-                    (curBpm >= 80 ? '#ff8c00' : 
-                    (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)'));
-  ecgTrace.style.stroke = traceColor;
-  ecgBlip.style.fill = traceColor;
-}
-
 let loopLast = 0;
 function loop(nowMs) {
   requestAnimationFrame(loop);
   if (!$('app').classList.contains('on')) return;
   if (!running) { loopLast = nowMs; return; }
   const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
-  if (beat.on && nowMs >= beat.at) {
-    Snd.beat();
-    if (curBpm >= 100) Snd.alarm();
+  
+  if (!isLoading && beat.on && nowMs >= beat.at) {
+    const hasNumber = $('seg-digit.on') !== null; // Only play if numbers are showing
+    Snd.beat(hasNumber);
+    if (curBpm >= 100 && hasNumber) Snd.alarm();
     beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
   }
-  ecgTick(nowMs);
 }
 requestAnimationFrame(loop);
 
