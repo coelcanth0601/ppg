@@ -26,64 +26,6 @@
   }
   button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; border: none; background: none; }
 
-  /* ── startup ── */
-  #startup {
-    position: fixed; inset: 0; z-index: 100;
-    display: grid; grid-template-rows: 1fr auto 1fr;
-    align-items: center; justify-items: center;
-    background: var(--bg);
-    transition: opacity .8s ease, visibility .8s;
-  }
-  #startup.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-  .startup-mid { width: min(820px, 90vw); display: flex; flex-direction: column; }
-  .ecg-stage { position: relative; width: 100%; height: 180px; border-bottom: 1px solid var(--line); overflow: hidden; }
-  .ecg-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .ecg-base { fill: none; stroke: #14171c; stroke-width: 2; }
-  .ecg-live {
-    fill: none; stroke: var(--accent); stroke-width: 2;
-    stroke-linecap: round; stroke-linejoin: round;
-    stroke-dasharray: 1; stroke-dashoffset: 1;
-    transition: stroke .4s;
-    filter: drop-shadow(0 0 6px rgba(229,72,77,.45));
-  }
-  .ecg-head { fill: var(--accent); filter: drop-shadow(0 0 8px var(--accent)); transition: fill .4s; }
-  .ecg-stage.bad .ecg-live { stroke: var(--accent); }
-  .ecg-stage.bad .ecg-head { fill: var(--accent); }
-  .ecg-stage.ok .ecg-live { stroke: var(--ok); filter: drop-shadow(0 0 6px rgba(70,167,88,.4)); }
-  .ecg-stage.ok .ecg-head { fill: var(--ok); filter: drop-shadow(0 0 8px var(--ok)); }
-
-  .startup-action { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 18px 0 0; min-height: 48px; }
-  .startup-label { font-size: 15px; color: var(--text); letter-spacing: -.005em; }
-  .startup-label .dots::after { content: ""; display: inline-block; width: 1.4em; text-align: left; animation: dots 1.2s steps(4) infinite; }
-  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } 100% { content: ""; } }
-  .startup-value { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; }
-  .startup-value.ok { color: var(--ok); }
-  .startup-value.warn { color: var(--warn); }
-  .startup-value.bad { color: var(--accent); }
-
-  .startup-grade { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 0 0; margin-top: 4px; border-top: 1px solid var(--line); opacity: 0; transition: opacity .4s; }
-  .startup-grade.on { opacity: 1; }
-  .startup-grade .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); }
-  .startup-grade .grade { font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: .14em; }
-  .startup-grade .grade.ok { color: var(--ok); }
-  .startup-grade .grade.warn { color: var(--warn); }
-  .startup-grade .grade.bad { color: var(--accent); }
-
-  .startup-fixes { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--dim); opacity: 0; transition: opacity .4s; }
-  .startup-fixes.on { opacity: 1; }
-  .startup-fixes strong { display: block; color: var(--warn); font-weight: 600; text-transform: uppercase; letter-spacing: .14em; font-size: 11px; margin-bottom: 8px; }
-  .startup-fixes ul { margin: 0; padding: 0; list-style: none; }
-  .startup-fixes li { padding: 4px 0 4px 16px; position: relative; }
-  .startup-fixes li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
-
-  .startup-actions { display: flex; gap: 28px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); opacity: 0; transition: opacity .4s; }
-  .startup-actions.on { opacity: 1; }
-  .startup-actions button { padding: 0 0 2px; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--text); border-bottom: 1px solid transparent; transition: border-color .15s, color .15s; }
-  .startup-actions button:hover:not(:disabled) { border-bottom-color: var(--text); }
-  .startup-actions button.primary { color: var(--accent); }
-  .startup-actions button.primary:hover:not(:disabled) { border-bottom-color: var(--accent); }
-  .startup-actions button:disabled { color: var(--dim); cursor: default; }
-
   /* ── app shell ── */
   #app {
     position: fixed; inset: 0;
@@ -94,6 +36,7 @@
 
   #stage { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 
+  /* Background Blur Layer */
   #bg-blur {
     position: absolute; inset: 0;
     backdrop-filter: blur(20px);
@@ -104,12 +47,70 @@
     opacity: 0;
     transition: opacity 1s ease;
   }
-  #app.on #bg-blur { opacity: 1; }
+  #app.ui-on #bg-blur { opacity: 1; }
 
   #bg-mesh {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     display: block; z-index: 0;
     pointer-events: none;
+  }
+
+  /* ── Big Play Button (Initial State) ── */
+  #play-zone {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 5;
+    cursor: pointer;
+    transition: opacity 0.5s ease;
+  }
+  #play-zone.hidden { opacity: 0; pointer-events: none; }
+  
+  .play-btn {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    border: 2px solid var(--dim);
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color 0.3s, transform 0.2s, box-shadow 0.3s;
+  }
+  .play-btn:hover {
+    border-color: var(--text);
+    transform: scale(1.05);
+    box-shadow: 0 0 20px rgba(232, 230, 225, 0.2);
+  }
+  .play-btn svg {
+    width: 32px; height: 32px;
+    fill: var(--text);
+    margin-left: 4px; /* optically center the triangle */
+  }
+
+  /* ── Error State ── */
+  #error-state {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 10;
+    background: rgba(0,0,0,0.9);
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.5s ease;
+  }
+  #error-state.on { opacity: 1; visibility: visible; }
+  
+  #error-title {
+    font-family: var(--mono);
+    font-size: clamp(32px, 6vw, 64px);
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    text-shadow: 0 0 20px rgba(229, 72, 77, 0.5);
+  }
+  #error-detail {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+    max-width: 80vw;
+    text-align: center;
   }
 
   /* ── UI Display (Centered) ── */
@@ -125,7 +126,7 @@
     transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s;
     pointer-events: auto;
   }
-  #display.on { opacity: 1; transform: translateY(0); }
+  #app.ui-on #display { opacity: 1; transform: translateY(0); }
 
   .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: center; position: relative; }
   
@@ -219,48 +220,31 @@
   video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .startup-label .dots::after { animation: none; content: "..."; }
     #display { transition: none; }
   }
 </style>
 </head>
 <body>
 
-<div id="startup">
-  <div></div>
-  <div class="startup-mid">
-    <div class="ecg-stage" id="ecg-stage">
-      <svg viewBox="0 0 820 180" preserveAspectRatio="none" aria-hidden="true">
-        <path class="ecg-base" d="M0,90 L70,90 L82,90 L92,58 L102,122 L112,40 L122,140 L132,90 L150,90 L230,90 L242,90 L252,60 L262,120 L272,44 L282,136 L292,90 L310,90 L390,90 L402,90 L412,58 L422,122 L432,40 L442,140 L452,90 L470,90 L550,90 L562,90 L572,60 L582,120 L592,44 L602,136 L612,90 L630,90 L710,90 L722,90 L732,58 L742,122 L752,40 L762,140 L772,90 L790,90 L820,90"/>
-        <path class="ecg-live" id="ecg-live" pathLength="1" d="M0,90 L70,90 L82,90 L92,58 L102,122 L112,40 L122,140 L132,90 L150,90 L230,90 L242,90 L252,60 L262,120 L272,44 L282,136 L292,90 L310,90 L390,90 L402,90 L412,58 L422,122 L432,40 L442,140 L452,90 L470,90 L550,90 L562,90 L572,60 L582,120 L592,44 L602,136 L612,90 L630,90 L710,90 L722,90 L732,58 L742,122 L752,40 L762,140 L772,90 L790,90 L820,90"/>
-        <circle class="ecg-head" id="ecg-head" cx="0" cy="90" r="4" opacity="0"/>
-      </svg>
-    </div>
-    <div class="startup-action">
-      <div class="startup-label"><span id="action-text">Checking device compatibility</span><span class="dots" id="action-dots"></span></div>
-      <div class="startup-value" id="action-value"></div>
-    </div>
-    <div class="startup-grade" id="startup-grade">
-      <span class="lbl">Rating</span>
-      <span class="grade" id="grade">—</span>
-    </div>
-    <div class="startup-fixes" id="startup-fixes">
-      <strong>Fix these first</strong>
-      <ul id="fix-list"></ul>
-    </div>
-    <div class="startup-actions" id="startup-actions">
-      <button class="primary" id="startup-go" disabled>Start measuring</button>
-      <button id="startup-retry" hidden>Retry</button>
-    </div>
-  </div>
-  <div></div>
-</div>
-
 <div id="app">
   <div id="stage">
     <canvas id="bg-mesh"></canvas>
     <div id="bg-blur"></div>
 
+    <!-- Play Button (Initial State) -->
+    <div id="play-zone">
+      <div class="play-btn" id="play-btn">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div id="error-state">
+      <div id="error-title">System Unsupported</div>
+      <div id="error-detail">Cannot initialize camera</div>
+    </div>
+
+    <!-- Main UI -->
     <div id="display">
       <div class="seg-row">
         <div class="seg-frame" id="seg-frame">
@@ -277,7 +261,7 @@
       </div>
 
       <div class="inline-controls">
-        <button class="btn-pill primary" id="btn-start" title="Start">▶ START</button>
+        <button class="btn-pill primary" id="btn-start" title="Start" style="display:none;">▶ START</button>
         <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
         <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
         <button class="btn-pill" id="btn-hrv" title="Toggle HRV">HRV</button>
@@ -539,7 +523,6 @@ const Snd = (() => {
     if (ctx.state === 'suspended') ctx.resume();
   };
   
-  // Ensure audio context starts on ANY interaction
   addEventListener('pointerdown', ensure, { passive: true });
   addEventListener('keydown', ensure);
   addEventListener('touchstart', ensure, { passive: true });
@@ -565,12 +548,17 @@ const Snd = (() => {
   return {
     toggleSound() { soundMode = soundMode === 'heart' ? 'beep' : 'heart'; return soundMode; },
     getSoundMode() { return soundMode; },
-    step() { tone(620, 0.08, 0.035, null, 0, 'sine'); },
-    stepOk() { tone(880, 0.14, 0.05, null, 0, 'sine'); tone(1180, 0.14, 0.03, null, 0.05); },
-    warn() { tone(520, 0.12, 0.1, 460); tone(390, 0.18, 0.1, 340, 0.08); },
-    ok() { chord([523, 659, 784], 0.5, 0.05); },
-    bad() { tone(200, 0.22, 0.1, 110, 0, 'sawtooth'); tone(140, 0.32, 0.1, 80, 0.15, 'sawtooth'); },
-    reveal() { tone(220, 0.6, 0.05, 440, 0, 'sine'); tone(330, 0.5, 0.03, 660, 0.08, 'sine'); },
+    warn() { 
+      tone(660, 0.15, 0.15, 520, 0, 'square');
+      tone(520, 0.15, 0.12, 400, 0.16, 'square');
+      tone(660, 0.15, 0.15, 520, 0.32, 'square');
+    },
+    error() {
+      // Deep, depressing bass drop
+      tone(100, 1.5, 0.8, 30, 0, 'sine');
+      tone(80, 1.5, 0.6, 25, 0.05, 'sine');
+      tone(60, 2.0, 0.5, 20, 0.1, 'sine');
+    },
     loading() { tone(440, 0.1, 0.05, 880, 0, 'sine'); },
     
     beat() { 
@@ -596,277 +584,12 @@ const Snd = (() => {
 })();
 
 /* ═══════════════════════════════════════════════
-   BOOT
-   ═══════════════════════════════════════════════ */
-const ecgLive = $('ecg-live'), ecgHead = $('ecg-head'), ecgStage = $('ecg-stage');
-const actionText = $('action-text'), actionValue = $('action-value');
-const startupGrade = $('startup-grade'), gradeEl = $('grade');
-const startupFixes = $('startup-fixes'), fixList = $('fix-list');
-const startupActions = $('startup-actions'), startupGo = $('startup-go'), startupRetry = $('startup-retry');
-
-const STEP = 0.25;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const rank = r => r === 'good' ? 2 : r === 'ok' ? 1 : 0;
-const bootState = { step: 0, done: false, stream: null, detector: null, ratings: {} };
-
-function setProgress(p) {
-  const dash = Math.max(0, 1 - p);
-  ecgLive.style.strokeDashoffset = dash;
-  if (p <= 0) { ecgHead.setAttribute('opacity', '0'); return; }
-  ecgHead.setAttribute('opacity', '1');
-  try {
-    const total = ecgLive.getTotalLength();
-    if (!total || total <= 0) return;
-    const pt = ecgLive.getPointAtLength(total * Math.min(1, p));
-    if (pt) { ecgHead.setAttribute('cx', pt.x); ecgHead.setAttribute('cy', pt.y); }
-  } catch (e) {}
-}
-function setAction(text, value, cls) {
-  actionText.textContent = text;
-  actionValue.textContent = value || '';
-  actionValue.className = 'startup-value' + (cls ? ' ' + cls : '');
-}
-function setGrade(grade) {
-  startupGrade.classList.add('on');
-  gradeEl.textContent = grade;
-  gradeEl.className = 'grade ' + (grade === 'GOOD' ? 'ok' : grade === 'OK' ? 'warn' : 'bad');
-}
-function showFixes(list) {
-  fixList.innerHTML = list.map(t => `<li>${t}</li>`).join('');
-  startupFixes.classList.toggle('on', list.length > 0);
-}
-function fail(k, value, fixes) {
-  setAction(k, value, 'bad');
-  ecgStage.classList.add('bad');
-  showFixes(fixes);
-  startupGrade.classList.add('on');
-  gradeEl.textContent = 'BAD';
-  gradeEl.className = 'grade bad';
-  startupActions.classList.add('on');
-  startupGo.disabled = true;
-  startupRetry.hidden = false;
-  bootState.done = true;
-  Snd.bad();
-}
-
-async function runBoot() {
-  try {
-    await runBootInner();
-  } catch (e) {
-    console.error('boot failed', e);
-    fail('Startup error', String((e && e.message) || e).slice(0, 40), [
-      'Something went wrong during startup.',
-      'Reload the page and try again.',
-    ]);
-  }
-}
-
-async function runBootInner() {
-  bootState.step = 0; bootState.done = false; bootState.ratings = {};
-  ecgStage.classList.remove('bad', 'ok');
-  startupGrade.classList.remove('on');
-  gradeEl.textContent = '—'; gradeEl.className = 'grade';
-  startupFixes.classList.remove('on');
-  startupActions.classList.remove('on');
-  startupGo.disabled = true; startupRetry.hidden = true;
-  setProgress(0);
-  Snd.step();
-  setAction('Checking device compatibility', '', '');
-  await sleep(200);
-
-  const hasMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  if (!hasMedia) {
-    fail('Device not supported', 'no camera API', [
-      'This browser does not expose a camera API.',
-      'Use a recent version of Chrome, Edge, or Firefox on a desktop.',
-    ]);
-    return;
-  }
-  bootState.step = 1; setProgress(STEP);
-  Snd.stepOk();
-  setAction('Device compatible', 'ok', 'ok');
-  await sleep(300);
-
-  Snd.step();
-  setAction('Requesting camera access', '', '');
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
-      audio: false,
-    });
-  } catch (e) {
-    fail('Camera access denied', 'blocked', [
-      'Click the camera icon in the address bar and choose "Allow".',
-      'Reload the page once permission is granted.',
-    ]);
-    return;
-  }
-  bootState.stream = stream;
-  bootState.step = 2; setProgress(STEP * 2);
-  Snd.stepOk();
-  setAction('Camera granted', 'ok', 'ok');
-
-  const video = $('video');
-  video.srcObject = stream;
-  try { await video.play(); } catch (e) {}
-  await waitForVideoFrame(video);
-
-  Snd.step();
-  setAction('Looking for a face', '', '');
-  const detector = await loadDetector();
-  bootState.detector = detector;
-  if (!detector) {
-    setAction('Detector unavailable', 'centre box fallback', 'ok');
-  } else {
-    const found = await waitForFace(detector, 10000);
-    if (!found) {
-      fail('No face detected', '10 s timeout', [
-        'Move so your face fills most of the frame.',
-        'Remove anything covering your face.',
-        'Light your face from the front — a window or lamp works.',
-      ]);
-      stopStream(stream);
-      return;
-    }
-    setAction('Face detected', 'ok', 'ok');
-  }
-  bootState.step = 3; setProgress(STEP * 3);
-  Snd.stepOk();
-  await sleep(200);
-
-  Snd.step();
-  setAction('Measuring frame rate', '', '');
-  const stats = await sampleStreamQuality(stream, video);
-  if (!stats) {
-    fail('Could not sample the stream', 'no frames', [
-      'The camera opened but no frames arrived.',
-      'Close other apps using the camera and try again.',
-    ]);
-    stopStream(stream);
-    return;
-  }
-  const fpsR = stats.fps >= 28 ? 'good' : stats.fps >= 24 ? 'ok' : 'bad';
-  const resR = Math.min(stats.width, stats.height) >= 640 ? 'good' : Math.min(stats.width, stats.height) >= 480 ? 'ok' : 'bad';
-  const lumR = stats.lum >= 85 ? 'good' : stats.lum >= 55 ? 'ok' : 'bad';
-  bootState.ratings = { fps: fpsR, res: resR, lum: lumR };
-  setAction('Measuring lighting', '', '');
-  await sleep(300);
-
-  const worst = [fpsR, resR, lumR].reduce((a, b) => rank(b) < rank(a) ? b : a, 'good');
-  const statsLine = `${Math.round(stats.fps)} fps · ${stats.width}×${stats.height} · lum ${Math.round(stats.lum)}`;
-  setAction(
-    worst === 'bad' ? 'Conditions too poor' : worst === 'ok' ? 'Conditions acceptable' : 'Conditions good',
-    statsLine,
-    worst === 'bad' ? 'bad' : worst === 'ok' ? 'warn' : 'ok'
-  );
-  bootState.step = 4; setProgress(1);
-
-  const fixes = [];
-  if (lumR === 'bad') fixes.push('Increase light — face a window or a lamp, not a screen.');
-  if (fpsR === 'bad') fixes.push('Close other tabs or apps using the camera to free up frames.');
-  if (resR === 'bad') fixes.push('Use a camera that delivers at least 480p.');
-  showFixes(fixes);
-
-  const grade = worst === 'bad' ? 'BAD' : worst === 'ok' ? 'OK' : 'GOOD';
-  setGrade(grade);
-
-  startupActions.classList.add('on');
-  if (grade === 'BAD') {
-    ecgStage.classList.add('bad');
-    startupGo.disabled = true;
-    startupRetry.hidden = false;
-    bootState.done = true;
-    Snd.bad();
-  } else {
-    ecgStage.classList.add('ok');
-    startupGo.disabled = false;
-    startupGo.textContent = grade === 'GOOD' ? 'Start measuring' : 'Start anyway (OK)';
-    startupRetry.hidden = true;
-    bootState.done = true;
-    if (fixes.length) Snd.warn(); else Snd.ok();
-  }
-}
-
-function waitForVideoFrame(video) {
-  return new Promise(resolve => {
-    if (video.videoWidth > 0) return resolve();
-    const check = () => { if (video.videoWidth > 0) resolve(); else setTimeout(check, 50); };
-    check();
-  });
-}
-function sampleStreamQuality(stream, video) {
-  const track = stream.getVideoTracks()[0];
-  if (!track) return Promise.resolve(null);
-  const st = track.getSettings ? track.getSettings() : {};
-  const width = st.width || video.videoWidth || 640;
-  const height = st.height || video.videoHeight || 480;
-  return new Promise(resolve => {
-    let frames = 0; const start = performance.now();
-    const tick = () => {
-      frames++;
-      const elapsed = performance.now() - start;
-      if (elapsed < 1000) { requestAnimationFrame(tick); return; }
-      const fps = frames / (elapsed / 1000);
-      const tmp = document.createElement('canvas'); tmp.width = 32; tmp.height = 24;
-      const tctx = tmp.getContext('2d', { willReadFrequently: true });
-      try { tctx.drawImage(video, 0, 0, 32, 24); } catch (e) { return resolve(null); }
-      const d = tctx.getImageData(0, 0, 32, 24).data;
-      let lum = 0; for (let i = 0; i < d.length; i += 4) lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      lum /= (d.length / 4);
-      resolve({ width, height, fps, lum });
-    };
-    requestAnimationFrame(tick);
-  });
-}
-let detOnce = null;
-async function loadDetector() {
-  if (detOnce !== null) return detOnce;
-  detOnce = (async () => {
-    try {
-      const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-      const m = await import(`${base}/vision_bundle.mjs`);
-      const fs = await m.FilesetResolver.forVisionTasks(`${base}/wasm`);
-      return await m.FaceDetector.createFromOptions(fs, {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite' },
-        runningMode: 'VIDEO',
-      });
-    } catch (e) { return null; }
-  })();
-  return detOnce;
-}
-async function waitForFace(detector, timeoutMs) {
-  const video = $('video');
-  const t0 = performance.now();
-  const tmp = document.createElement('canvas'); tmp.width = 320; tmp.height = 240;
-  const tctx = tmp.getContext('2d', { willReadFrequently: true });
-  while (performance.now() - t0 < timeoutMs) {
-    tctx.drawImage(video, 0, 0, 320, 240);
-    try {
-      const dets = detector.detectForVideo(tmp, performance.now()).detections;
-      if (dets.length > 0) return true;
-    } catch (e) {}
-    await sleep(200);
-  }
-  return false;
-}
-function stopStream(stream) { if (stream) stream.getTracks().forEach(t => t.stop()); }
-
-startupRetry.onclick = () => { Snd.tick(); if (bootState.stream) stopStream(bootState.stream); if ($('video').srcObject) $('video').srcObject = null; detOnce = null; runBoot(); };
-startupGo.onclick = () => {
-  if (!bootState.done || !bootState.stream) return;
-  Snd.start();
-  $('startup').classList.add('gone');
-  $('app').classList.add('on');
-  revealUI();
-  startApp(bootState.stream, bootState.detector);
-};
-
-/* ═══════════════════════════════════════════════
-   APP SHELL + BG MESH
+   INITIALIZATION
    ═══════════════════════════════════════════════ */
 const video = $('video'), work = document.createElement('canvas');
 const wctx = work.getContext('2d', { willReadFrequently: true });
+const tiny = document.createElement('canvas');
+const tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));
 const engine = new Engine();
 
 const bgCanvas = $('bg-mesh'), bgCtx = bgCanvas.getContext('2d');
@@ -890,7 +613,6 @@ let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden =
 let displayHRV = false;
 let isLoading = false;
 let beat = { on: false, at: 0, per: 800 };
-const rows = [], rawRows = [];
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
 function buildMesh() {
@@ -979,22 +701,38 @@ function meshLoop(nowMs) {
   if (!$('app').classList.contains('on')) return;
   drawMesh(nowMs);
 }
-requestAnimationFrame(meshLoop);
 
-function revealUI() {
+function startInitialPhase() {
+  $('app').classList.add('on');
   buildMesh();
-  $('display').classList.add('on');
-  Snd.reveal();
+  requestAnimationFrame(meshLoop);
+  
+  // Show play button after a brief moment
+  setTimeout(() => {
+    $('play-zone').classList.remove('hidden');
+  }, 1000);
+}
+
+function showError(msg) {
+  $('play-zone').classList.add('hidden');
+  $('error-title').textContent = 'System Unsupported';
+  $('error-detail').textContent = msg;
+  $('error-state').classList.add('on');
+  Snd.error();
 }
 
 function startApp(stream, det) {
+  $('play-zone').classList.add('hidden');
+  $('error-state').classList.remove('on');
+  
   detector = det;
   work.width = 480; work.height = Math.round(480 * video.videoHeight / video.videoWidth);
   const g = ++gen;
   const tr = stream.getVideoTracks()[0];
   if (tr) setTimeout(() => { if (gen === g) lockCamera(tr); }, 2000);
+  
   running = true;
-  $('btn-start').disabled = true;
+  $('app').classList.add('ui-on');
   $('btn-stop').disabled = false;
   $('btn-sound').disabled = false;
   $('btn-hrv').disabled = false;
@@ -1018,50 +756,100 @@ function startLoading() {
   }, 3000);
 }
 
-$('btn-start').onclick = () => {
-  if (running) return;
-  Snd.start();
-  $('startup').classList.remove('gone');
-  runBoot();
-};
-$('btn-stop').onclick = () => {
-  if (!running) return;
-  Snd.stop();
-  running = false; gen++;
-  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
-  bootState.stream = null;
-  bootState.detector = null;
-  bootState.done = false;
-  resetSignal();
-  cur = null;
-  $('display').classList.remove('on');
-  $('standby').classList.add('on');
-  setTimeout(() => Snd.standby(), 400);
-  $('btn-start').disabled = false;
-  $('btn-stop').disabled = true;
-  $('btn-sound').disabled = true;
-  $('btn-hrv').disabled = true;
-};
-$('btn-wake').onclick = () => {
-  Snd.wake();
-  $('standby').classList.remove('on');
-  $('btn-start').disabled = false;
-  $('btn-stop').disabled = true;
-};
-$('btn-sound').onclick = () => {
-  const mode = Snd.toggleSound();
-  $('btn-sound').textContent = mode === 'heart' ? '♡ HEART' : '🔊 BEEP';
+$('play-btn').onclick = async () => {
+  // First interaction unlocks audio
+  const ensureAudio = () => {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    const tmpCtx = new A();
+    tmpCtx.resume();
+    Snd.start(); // play a tiny sound to confirm unlock
+  };
+  ensureAudio();
+  
+  $('play-zone').classList.add('hidden');
   Snd.tick();
-};
-$('btn-hrv').onclick = () => {
-  Snd.tick();
-  displayHRV = !displayHRV;
-  $('hrv-row').classList.toggle('on', displayHRV);
-  $('btn-hrv').classList.toggle('active', displayHRV);
-  updateDisplayMode();
+  
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      audio: false,
+    });
+    
+    const videoEl = $('video');
+    videoEl.srcObject = stream;
+    try { await videoEl.play(); } catch (e) {}
+    
+    // Wait for video to have dimensions
+    await new Promise(resolve => {
+      if (videoEl.videoWidth > 0) return resolve();
+      const check = () => { if (videoEl.videoWidth > 0) resolve(); else setTimeout(check, 50); };
+      check();
+    });
+    
+    // Check framerate and resolution
+    const track = stream.getVideoTracks()[0];
+    const st = track.getSettings ? track.getSettings() : {};
+    const width = st.width || videoEl.videoWidth || 640;
+    const height = st.height || videoEl.videoHeight || 480;
+    
+    // Sample fps over 1 second
+    let frames = 0; const startT = performance.now();
+    await new Promise(resolve => {
+      const tick = () => {
+        frames++;
+        if (performance.now() - startT < 1000) requestAnimationFrame(tick);
+        else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+    const fps = frames / ((performance.now() - startT) / 1000);
+    
+    // Sample lighting
+    const tmp = document.createElement('canvas'); tmp.width = 32; tmp.height = 24;
+    const tctx2 = tmp.getContext('2d', { willReadFrequently: true });
+    tctx2.drawImage(videoEl, 0, 0, 32, 24);
+    const d = tctx2.getImageData(0, 0, 32, 24).data;
+    let lum = 0; for (let i = 0; i < d.length; i += 4) lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    lum /= (d.length / 4);
+    
+    // Check conditions
+    if (fps < 24) {
+      stream.getTracks().forEach(t => t.stop());
+      showError(`Framerate too low (${Math.round(fps)} fps). Need at least 24 fps.`);
+      return;
+    }
+    if (Math.min(width, height) < 480) {
+      stream.getTracks().forEach(t => t.stop());
+      showError(`Resolution too low (${width}x${height}). Need at least 480p.`);
+      return;
+    }
+    if (lum < 40) {
+      stream.getTracks().forEach(t => t.stop());
+      showError(`Frame too dark (lum ${Math.round(lum)}). Need better lighting.`);
+      return;
+    }
+    
+    // Load face detector
+    let det = null;
+    try {
+      const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const m = await import(`${base}/vision_bundle.mjs`);
+      const fs = await m.FilesetResolver.forVisionTasks(`${base}/wasm`);
+      det = await m.FaceDetector.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite' },
+        runningMode: 'VIDEO',
+      });
+    } catch (e) { det = null; }
+    
+    startApp(stream, det);
+    
+  } catch (e) {
+    showError('Camera not detected or access denied.');
+  }
 };
 
-async function lockCamera(tr) {
+function lockCamera(tr) {
   try {
     const caps = tr.getCapabilities ? tr.getCapabilities() : {}, st = tr.getSettings ? tr.getSettings() : {}, adv = {};
     if (caps.exposureMode && caps.exposureMode.includes('manual')) {
@@ -1070,7 +858,7 @@ async function lockCamera(tr) {
     if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual')) {
       adv.whiteBalanceMode = 'manual'; if (st.colorTemperature) adv.colorTemperature = st.colorTemperature;
     }
-    if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] });
+    if (Object.keys(adv).length) tr.applyConstraints({ advanced: [adv] }).catch(() => {});
   } catch (e) {}
 }
 function schedule(g) {
@@ -1191,9 +979,6 @@ function onFrame(now, meta) {
     Snd.warn();
   }
 
-  rawRows.push({ t: ts.toFixed(3), r: m[0].toFixed(2), g: m[1].toFixed(2), b: m[2].toFixed(2) });
-  if (rawRows.length > 30000) rawRows.splice(0, 3000);
-
   if (!isLoading && ts - lastUi >= 1) {
     lastUi = ts; lastPulse = ts;
     const res = engine.estimate(); if (res) handleEstimate(res, ts);
@@ -1223,9 +1008,6 @@ function handleEstimate(res, ts) {
   if (ok && !isLoading) planFromBeats(res.bpm); else beat.on = false;
   const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
   $('hrv-val').innerHTML = h ? Math.round(h.rmssd) + ' <small>ms</small>' : '<span style="color:var(--dim)">— <small>ms</small></span>';
-  rows.push({ time: new Date().toISOString(), bpm, raw_bpm: res.raw.toFixed(1), signal_pct: Math.round(res.quality * 100), plus_minus: res.sigma.toFixed(1),
-    greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
-    sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
 }
 
 function updateDisplayMode() {
@@ -1341,6 +1123,40 @@ function updateSegDisplay(num) {
 buildSegDigits();
 updateSegDisplay(null);
 
+$('btn-stop').onclick = () => {
+  if (!running) return;
+  Snd.stop();
+  running = false; gen++;
+  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+  resetSignal();
+  cur = null;
+  $('app').classList.remove('ui-on');
+  $('standby').classList.add('on');
+  setTimeout(() => Snd.standby(), 400);
+  $('btn-stop').disabled = true;
+  $('btn-sound').disabled = true;
+  $('btn-hrv').disabled = true;
+};
+$('btn-wake').onclick = () => {
+  Snd.wake();
+  $('standby').classList.remove('on');
+  // Reset to initial play state
+  $('play-zone').classList.remove('hidden');
+  $('app').classList.remove('ui-on');
+};
+$('btn-sound').onclick = () => {
+  const mode = Snd.toggleSound();
+  $('btn-sound').textContent = mode === 'heart' ? '♡ HEART' : '🔊 BEEP';
+  Snd.tick();
+};
+$('btn-hrv').onclick = () => {
+  Snd.tick();
+  displayHRV = !displayHRV;
+  $('hrv-row').classList.toggle('on', displayHRV);
+  $('btn-hrv').classList.toggle('active', displayHRV);
+  updateDisplayMode();
+};
+
 let loopLast = 0;
 function loop(nowMs) {
   requestAnimationFrame(loop);
@@ -1357,17 +1173,8 @@ function loop(nowMs) {
 }
 requestAnimationFrame(loop);
 
-function toCsv(list) {
-  const cols = Array.from(new Set(list.flatMap(Object.keys)));
-  return cols.join(',') + '\n' + list.map(r => cols.map(c => r[c] ?? '').join(',')).join('\n');
-}
-function download(name, list) {
-  if (!list.length) return;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(list)], { type: 'text/csv' }));
-  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-runBoot();
+// Start the initial phase on load
+startInitialPhase();
 })();
 </script>
 </body>
