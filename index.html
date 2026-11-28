@@ -3,192 +3,313 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="author" content="Rachit Ranade">
-<title>rPPG</title>
+<title>Pulse — rPPG heart rate</title>
 <style>
-  * { box-sizing:border-box; }
-  html, body { height:100%; margin:0; background:#000; color:#fff; overflow:hidden;
-    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
-  button { font:inherit; color:inherit; }
+  :root {
+    --bg: #16181c;
+    --surface: #1e2126;
+    --surface-2: #272b31;
+    --border: #32373e;
+    --text: #e8e6e1;
+    --dim: #8a8f98;
+    --accent: #e5484d;
+    --warn: #ffb224;
+    --radius: 12px;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%; margin: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font);
+    font-size: 14px; line-height: 1.5;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
 
-  /* landing */
-  #landing { position:fixed; inset:0; background:#000; display:flex; align-items:center; justify-content:center;
-    transition:opacity .7s ease, visibility .7s; z-index:10; }
-  #landing.gone { opacity:0; visibility:hidden; pointer-events:none; }
-  #sky { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
-  #unlock { all:unset; position:relative; z-index:1; cursor:pointer; color:#000; font:200 clamp(56px,11vw,170px)/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-    letter-spacing:-.03em; transition:letter-spacing .6s cubic-bezier(.2,.8,.2,1), transform .2s, opacity .3s;
-    animation:rise 1s cubic-bezier(.2,.8,.2,1) both; }
-  #unlock:hover { letter-spacing:.03em; }
-  #unlock:active { transform:scale(.97); opacity:.7; }
+  /* ── boot / consent ─────────────────────────── */
+  #boot {
+    position: fixed; inset: 0; z-index: 100;
+    display: grid; place-items: center;
+    background: radial-gradient(ellipse at top, #1e2126, #101215);
+    transition: opacity .3s ease, visibility .3s;
+  }
+  #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+  .boot-card {
+    width: min(420px, 90vw);
+    padding: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.5);
+  }
+  .boot-mark { color: var(--accent); font-size: 24px; line-height: 1; }
+  .boot-card h1 { margin: 10px 0 6px; font-size: 20px; font-weight: 600; }
+  .boot-card p { margin: 0; color: var(--dim); font-size: 13px; }
+  .boot-checks { list-style: none; padding: 0; margin: 18px 0; }
+  .boot-checks li { font-size: 13px; color: var(--dim); padding: 5px 0; }
+  .boot-checks li::before { content: "→ "; color: var(--accent); }
+  .btn-primary {
+    display: block; width: 100%; padding: 12px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px;
+    font-weight: 600; font-size: 14px;
+    transition: background .15s;
+  }
+  .btn-primary:hover { background: #d13b40; }
+  .btn-primary:disabled { background: var(--surface-2); color: var(--dim); cursor: default; }
+  .btn-ghost {
+    display: block; width: 100%; margin-top: 8px; padding: 10px;
+    background: none; color: var(--dim);
+    border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px;
+    transition: border-color .15s, color .15s;
+  }
+  .btn-ghost:hover { border-color: var(--dim); color: var(--text); }
 
-  /* keypad */
-  #pad { position:fixed; inset:0; background:#000; z-index:20; display:flex; flex-direction:column; align-items:center;
-    justify-content:center; gap:56px; opacity:0; visibility:hidden; transition:opacity .45s ease, visibility .45s; }
-  #pad.on { opacity:1; visibility:visible; }
-  #dots { display:flex; gap:22px; }
-  .dot { width:14px; height:14px; border-radius:50%; border:1px solid #666; transition:background .2s, border-color .2s, box-shadow .3s; }
-  .dot.f { background:#fff; border-color:#fff; box-shadow:0 0 18px #ffffff66; }
-  #dots.bad .dot { background:#ff4d5e; border-color:#ff4d5e; box-shadow:0 0 18px #ff4d5e88; }
-  #dots.bad { animation:shake .42s; }
-  #dots.ok .dot { background:#fff; border-color:#fff; box-shadow:0 0 28px #fff; }
-  #keys { display:grid; grid-template-columns:repeat(3,78px); gap:18px; }
-  .k { width:78px; height:78px; border-radius:50%; border:1px solid #2a2a2a; background:none; cursor:pointer;
-    font:200 30px ui-sans-serif,system-ui,sans-serif; transition:transform .12s, background .25s, border-color .25s; }
-  .k:hover { background:#101010; border-color:#555; }
-  .k:active { transform:scale(.91); background:#1c1c1c; }
+  /* ── guide modal ────────────────────────────── */
+  #guide {
+    position: fixed; inset: 0; z-index: 90;
+    display: grid; place-items: center;
+    background: rgba(10,11,13,.85);
+    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+  }
+  #guide.on { opacity: 1; visibility: visible; }
+  .guide-card {
+    width: min(480px, 92vw); padding: 28px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  }
+  .guide-card h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .guide-card ol { margin: 14px 0 22px; padding-left: 20px; color: var(--dim); font-size: 13px; }
+  .guide-card li { padding: 5px 0; }
+  .guide-card li b { color: var(--text); font-weight: 500; }
 
-  /* app */
-  #app { position:fixed; inset:0; display:grid; grid-template-rows:minmax(0,1fr) auto 44px; opacity:0; visibility:hidden;
-    transition:opacity .9s ease .1s, visibility .9s; }
-  #app.on { opacity:1; visibility:visible; }
-  main { display:grid; grid-template-columns:auto minmax(0,1fr); gap:32px; padding:36px 44px 8px; min-height:0; }
-  .left { position:relative; min-height:0; height:100%; }
-  #face { height:100%; aspect-ratio:6/7; border-radius:20px; background:#0a0a0a; display:block; }
-  #msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#555; font-size:13px; letter-spacing:.12em; }
-  .right { min-height:0; }
-  #tl { width:100%; height:100%; display:block; min-height:0; }
-  #hr { position:relative; display:flex; align-items:baseline; justify-content:center; gap:16px; padding:6px 0 14px; }
-  #bpm { font-size:clamp(72px,14vh,160px); font-weight:200; line-height:1; font-variant-numeric:tabular-nums;
-    color:#fff; transition:color .6s ease, opacity .6s ease; }
-  #bpm.beat { animation:beat .3s ease-out; }
-  #hr.low #bpm { color:#363636; animation:none; }
-  #pm { font-size:20px; font-weight:300; color:#666; min-width:48px; transition:color .6s, opacity .6s; }
-  #hr.hide #bpm, #hr.hide #pm, #hr.hide #hrv { opacity:0; }
-  #hrv { display:flex; align-items:baseline; gap:9px; margin-left:48px; transition:opacity .6s ease; }
-  #hrv b { font-size:clamp(30px,5.2vh,58px); font-weight:200; line-height:1; font-variant-numeric:tabular-nums; min-width:2ch; text-align:right; transition:color .6s ease; }
-  #hrv span { font-size:12px; letter-spacing:.16em; color:#666; }
-  #hrv.low b, #hr.low #hrv b { color:#363636; }
-  #hr.low #pm { color:#333; }
-  #qbar { position:absolute; bottom:0; left:50%; height:1px; width:0; transform:translateX(-50%); background:#ff4d5e;
-    transition:width .7s ease, background .7s ease; }
-  #app.on main > * { animation:rise .9s cubic-bezier(.2,.8,.2,1) both; }
-  #app.on main > .right { animation-delay:.12s; }
-  #app.on #hr { animation:rise .9s cubic-bezier(.2,.8,.2,1) .25s both; }
+  /* ── app shell ──────────────────────────────── */
+  #app {
+    position: fixed; inset: 0;
+    display: grid; grid-template-rows: 48px 1fr 56px;
+    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+  }
+  #app.on { opacity: 1; visibility: visible; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -.01em; }
+  .brand i { color: var(--accent); font-style: normal; }
+  .status {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--dim);
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .status.live .status-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(229,72,77,.15); }
+  .status.live { color: var(--text); }
 
-  #by { position:fixed; left:0; right:0; bottom:0; height:44px; display:flex; align-items:center; justify-content:center;
-    font-size:12px; letter-spacing:.16em; color:#555; z-index:15; transition:color .6s, opacity .4s; pointer-events:none; }
-  #byt { pointer-events:auto; cursor:pointer; transition:color .3s; padding:8px 14px; }
-  #byt:hover { color:#bbb; }
-  body.padon #by { opacity:0; }
-  video { position:fixed; right:0; bottom:0; width:2px; height:2px; opacity:.01; pointer-events:none; }
-  .block { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:#777; letter-spacing:.14em; font-size:14px; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    gap: 24px; padding: 24px; min-height: 0; overflow: hidden;
+  }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
 
-  /* face flash (same red as the beat markers) + warnings */
-  #flash { position:absolute; left:0; top:0; border-radius:20px; pointer-events:none; opacity:0;
-    background:radial-gradient(ellipse 58% 52% at 50% 44%, rgba(255,70,90,.9) 0%, rgba(255,70,90,.48) 55%, rgba(255,70,90,0) 100%); }
-  #warn { position:absolute; left:0; right:0; top:14px; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; }
-  .pill { display:flex; align-items:center; gap:9px; padding:7px 14px; border-radius:99px; background:rgba(0,0,0,.62); border:1px solid #ffb02e55;
-    color:#ffd58a; font-size:12px; letter-spacing:.14em; animation:rise .4s ease both; }
-  .pill::before { content:""; width:7px; height:7px; border-radius:50%; background:#ffb02e; animation:blink 1.2s ease-in-out infinite; }
+  /* camera column */
+  .cam-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .cam-wrap {
+    position: relative; flex: 1; min-height: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    display: grid; place-items: center;
+  }
+  #face { max-width: 100%; max-height: 100%; display: block; }
+  #flash {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(229,72,77,.55), rgba(229,72,77,0) 70%);
+  }
+  .cam-empty {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--dim); font-size: 12px; letter-spacing: .04em;
+    background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 10px, #212429 10px, #212429 20px);
+  }
+  .cam-empty span { background: var(--surface); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); }
 
-  /* how-to animation */
-  #guide { position:fixed; inset:0; z-index:12; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px;
-    opacity:0; visibility:hidden; transition:opacity .6s ease, visibility .6s; }
-  #guide.on { opacity:1; visibility:visible; }
-  #guide svg { width:min(760px,84vw); height:auto; overflow:visible; }
-  .caps { position:relative; width:min(760px,84vw); height:42px; text-align:center; }
-  .caps span { position:absolute; left:0; right:0; top:0; font-size:clamp(20px,3.2vh,30px); font-weight:200; opacity:0; }
-  .caps span:nth-child(1) { animation:c1 15s infinite; } .caps span:nth-child(2) { animation:c2 15s infinite; } .caps span:nth-child(3) { animation:c3 15s infinite; }
-  .steps { display:flex; gap:10px; margin-top:-8px; }
-  .steps i { width:6px; height:6px; border-radius:50%; background:#333; }
-  .steps i:nth-child(1) { animation:s1 15s infinite; } .steps i:nth-child(2) { animation:s2 15s infinite; } .steps i:nth-child(3) { animation:s3 15s infinite; }
-  #start { margin-top:6px; padding:12px 34px; border-radius:99px; border:1px solid #444; background:none; cursor:pointer; font-size:14px; letter-spacing:.22em;
-    transition:background .3s, color .3s, border-color .3s, transform .15s; animation:rise 1s ease 1.2s both; }
-  #start:hover { background:#fff; color:#000; border-color:#fff; }
-  #start:active { transform:scale(.96); }
-  .person { animation:slide 15s infinite cubic-bezier(.2,.8,.2,1); }
-  .rl { stroke-dasharray:1; stroke-dashoffset:1; animation:draw 15s infinite; }
-  .ruler { animation:fadeAll 15s infinite; }
-  .ruler text { animation:lab 15s infinite; }
-  .beam, .lit { opacity:0; animation:lamp 15s infinite; }
-  .bulb { animation:bulb 15s infinite; }
-  .hb { opacity:0; animation:hbw 15s infinite; }
-  .hb circle { animation:hbp .83s infinite ease-out; }
-  @keyframes blink { 50% { opacity:.35; } }
-  @keyframes slide { 0% { transform:translateX(210px); opacity:0; } 4% { opacity:1; } 30% { transform:translateX(0); } 96% { transform:translateX(0); opacity:1; } 100% { transform:translateX(0); opacity:0; } }
-  @keyframes draw { 0% { stroke-dashoffset:1; } 14%, 100% { stroke-dashoffset:0; } }
-  @keyframes fadeAll { 0% { opacity:0; } 6%, 94% { opacity:1; } 100% { opacity:0; } }
-  @keyframes lab { 0%, 14% { opacity:0; } 22%, 94% { opacity:1; } 100% { opacity:0; } }
-  @keyframes lamp { 0%, 32% { opacity:0; } 38%, 94% { opacity:1; } 100% { opacity:0; } }
-  @keyframes bulb { 0%, 32% { fill:#1a1a1a; } 38%, 94% { fill:#ffe6a8; } 100% { fill:#1a1a1a; } }
-  @keyframes hbw { 0%, 66% { opacity:0; } 68%, 95% { opacity:1; } 98%, 100% { opacity:0; } }
-  @keyframes hbp { 0% { opacity:.6; } 100% { opacity:0; } }
-  @keyframes c1 { 0% { opacity:0; transform:translateY(8px); } 4%, 29% { opacity:1; transform:none; } 33%, 100% { opacity:0; } }
-  @keyframes c2 { 0%, 32% { opacity:0; transform:translateY(8px); } 37%, 62% { opacity:1; transform:none; } 66%, 100% { opacity:0; } }
-  @keyframes c3 { 0%, 65% { opacity:0; transform:translateY(8px); } 70%, 95% { opacity:1; transform:none; } 99%, 100% { opacity:0; } }
-  @keyframes s1 { 0%, 33% { background:#fff; } 34%, 100% { background:#333; } }
-  @keyframes s2 { 0%, 33% { background:#333; } 34%, 66% { background:#fff; } 67%, 100% { background:#333; } }
-  @keyframes s3 { 0%, 66% { background:#333; } 67%, 100% { background:#fff; } }
-  @keyframes rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
-  @keyframes shake { 0%,100% { transform:none; } 20% { transform:translateX(-12px); } 40% { transform:translateX(10px); }
-    60% { transform:translateX(-7px); } 80% { transform:translateX(4px); } }
-  @keyframes beat { 0% { transform:scale(1); } 30% { transform:scale(1.035); } 100% { transform:scale(1); } }
+  .warns { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; font-size: 12px;
+    background: rgba(255,178,36,.08); color: var(--warn);
+    border: 1px solid rgba(255,178,36,.3); border-radius: 99px;
+  }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+  /* readings column */
+  .read-col { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+  .hero {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+  }
+  .hero-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--dim); margin-bottom: 6px;
+  }
+  .bpm-row { display: flex; align-items: baseline; gap: 12px; }
+  #bpm {
+    font-size: clamp(64px, 10vw, 112px); font-weight: 500;
+    line-height: .95; letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text); transition: color .4s;
+  }
+  #bpm.beat { animation: beat .25s ease-out; }
+  .hero.low #bpm { color: var(--dim); }
+  #pm { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .quality {
+    margin-top: 14px; height: 2px; width: 100%;
+    background: var(--surface-2); border-radius: 1px; overflow: hidden;
+  }
+  #qbar { height: 100%; width: 0; background: var(--accent); transition: width .5s, background .3s; }
+
+  .hrv-row {
+    display: flex; align-items: baseline; gap: 8px;
+    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);
+  }
+  .hrv-row .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  #rmssd { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .hrv-row .unit { font-size: 12px; color: var(--dim); }
+  .hrv-row.low #rmssd { color: var(--dim); }
+
+  .tl-wrap {
+    flex: 1; min-height: 120px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .tl-label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  #tl { flex: 1; width: 100%; min-height: 0; display: block; }
+
+  /* action bar */
+  footer {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 20px; border-top: 1px solid var(--border);
+  }
+  .act {
+    padding: 8px 16px; font-size: 13px; font-weight: 500;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    transition: background .15s, border-color .15s;
+  }
+  .act:hover { background: var(--surface-2); border-color: var(--dim); }
+  .act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .act.primary:hover { background: #d13b40; }
+  .act:disabled { opacity: .4; cursor: default; }
+  footer .spacer { flex: 1; }
+  footer .credit { font-size: 12px; color: var(--dim); }
+
+  video { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+
+  @keyframes beat { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #bpm.beat { animation: none; } }
 </style>
 </head>
 <body>
-<div id="landing"><canvas id="sky"></canvas><button id="unlock">/unlock?</button></div>
-<div id="pad"><div id="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div><div id="keys"></div></div>
-<div id="app">
-  <main>
-    <div class="left"><canvas id="face" width="480" height="560"></canvas><div id="flash"></div><div id="warn"></div><div id="msg"></div></div>
-    <div class="right"><canvas id="tl"></canvas></div>
-  </main>
-  <div id="hr" class="low"><div id="bpm">--</div><div id="pm"></div><div id="hrv" class="low"><b id="rmssd">--</b><span>ms hrv</span></div><i id="qbar"></i></div>
-  <div></div>
+
+<!-- boot / consent -->
+<div id="boot">
+  <div class="boot-card">
+    <div class="boot-mark">♥</div>
+    <h1>Pulse</h1>
+    <p>Read your heart rate from tiny colour changes in your face. The camera feed never leaves this device.</p>
+    <ul class="boot-checks">
+      <li>Light your face from the front</li>
+      <li>Sit about 40&nbsp;cm from the camera</li>
+      <li>Stay still for at least 20 seconds</li>
+    </ul>
+    <button id="boot-start" class="btn-primary">Enable camera</button>
+    <button id="boot-guide" class="btn-ghost">How it works</button>
+  </div>
 </div>
-<video id="video" playsinline muted></video>
+
+<!-- guide modal -->
 <div id="guide">
-  <svg viewBox="0 0 640 330" aria-hidden="true">
-    <defs>
-      <linearGradient id="beamg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6a8" stop-opacity=".06"/></linearGradient>
-      <radialGradient id="faceg" cx=".12" cy=".5" r=".95"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".7"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></radialGradient>
-    </defs>
-    <line x1="16" y1="262" x2="624" y2="262" stroke="#2a2a2a" stroke-width="2"/>
-    <polygon points="58,98 372,40 372,226" fill="#fff" fill-opacity=".035"/>
-    <g stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-      <rect x="44" y="84" width="13" height="138" rx="4" fill="#0b0b0b"/>
-      <path d="M50 222V262M28 262H72" fill="none"/>
-    </g>
-    <circle cx="57" cy="98" r="3.6" fill="#ff4d5e"/>
-    <g>
-      <path class="beam" d="M180 66 L352 100 L352 150 L186 94 Z" fill="url(#beamg)"/>
-      <path d="M160 100V262M136 262H184" stroke="#777" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path class="bulb" d="M142 74 L178 64 L186 94 L148 102 Z" stroke="#fff" stroke-width="2" fill="#1a1a1a" stroke-linejoin="round"/>
-    </g>
-    <g class="person" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M330 262C330 214 356 192 382 192C408 192 436 214 436 262" fill="#0b0b0b" stroke="#fff" stroke-width="2"/>
-      <path d="M372 154V192M392 154V192" stroke="#fff" stroke-width="2" fill="none"/>
-      <circle cx="382" cy="124" r="34" fill="#0b0b0b" stroke="#fff" stroke-width="2"/>
-      <circle class="lit" cx="382" cy="124" r="34" fill="url(#faceg)"/>
-      <path d="M349 119L338 131L349 137" fill="none" stroke="#fff" stroke-width="2"/>
-      <circle cx="363" cy="116" r="2.4" fill="#fff"/>
-      <g class="hb"><circle cx="382" cy="124" r="34" fill="#ff4d5e"/></g>
-    </g>
-    <g class="ruler" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round">
-      <path class="rl" pathLength="1" d="M58 292H338"/>
-      <path d="M58 284V300M338 284V300"/>
-      <text x="198" y="278" text-anchor="middle" fill="#fff" stroke="none" font-size="20" font-weight="300">40 cm</text>
-    </g>
-  </svg>
-  <div class="caps"><span>sit up to 40 cm from the camera</span><span>light your face from the front</span><span>stay still and keep the light steady</span></div>
-  <div class="steps"><i></i><i></i><i></i></div>
-  <button id="start">start</button>
+  <div class="guide-card">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Light.</b> The camera watches three small patches — forehead and each cheek.</li>
+      <li><b>Colour.</b> Blood pulses change the green channel by about 1%. That's the signal.</li>
+      <li><b>Math.</b> A band-pass filter and FFT turn that wobble into a heart rate.</li>
+      <li><b>Quality.</b> If movement or bad light ruins the signal, the number greys out.</li>
+    </ol>
+    <button id="guide-close" class="btn-primary">Got it</button>
+  </div>
 </div>
-<footer id="by"><span id="byt">made by Rachit Ranade</span></footer>
+
+<!-- app -->
+<div id="app">
+  <header>
+    <div class="brand"><i>♥</i> Pulse</div>
+    <div class="status" id="status"><span class="status-dot"></span><span id="status-text">idle</span></div>
+  </header>
+
+  <main>
+    <div class="cam-col">
+      <div class="cam-wrap">
+        <canvas id="face" width="480" height="560"></canvas>
+        <div id="flash"></div>
+        <div class="cam-empty" id="cam-empty"><span>camera off</span></div>
+      </div>
+      <div class="warns" id="warn"></div>
+    </div>
+
+    <div class="read-col">
+      <div class="hero low" id="hero">
+        <div class="hero-label">Heart rate</div>
+        <div class="bpm-row">
+          <div id="bpm">—</div>
+          <div id="pm"></div>
+        </div>
+        <div class="quality"><div id="qbar"></div></div>
+        <div class="hrv-row low" id="hrv">
+          <span class="lbl">HRV</span>
+          <span id="rmssd">—</span>
+          <span class="unit">ms</span>
+        </div>
+      </div>
+
+      <div class="tl-wrap">
+        <div class="tl-label">Beats — last 20 s</div>
+        <canvas id="tl"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <button class="act primary" id="btn-start">Start</button>
+    <button class="act" id="btn-stop" disabled>Stop</button>
+    <button class="act" id="btn-export" disabled>Export CSV</button>
+    <div class="spacer"></div>
+    <span class="credit">Rachit Ranade</span>
+  </footer>
+</div>
+
+<video id="video" playsinline muted></video>
 
 <script>
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
-if (matchMedia('(pointer: coarse)').matches || innerWidth < 800) {
-  document.body.innerHTML = '<div class="block">desktop only</div>'; return;
+
+if (matchMedia('(pointer: coarse)').matches || innerWidth < 720) {
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#8a8f98;font:14px system-ui">This demo needs a desktop browser with a webcam.</div>';
+  return;
 }
 
-/* ---------- Signal engine ---------- */
-const MIN_Q = 0.35;   // below this signal quality the heart rate is greyed out
+/* ═══════════════════════════════════════════════
+   SIGNAL ENGINE — unchanged from the original.
+   This is the actual rPPG maths. Do not edit
+   unless you understand POS + FFT + beat alignment.
+   ═══════════════════════════════════════════════ */
+const MIN_Q = 0.35;
 
-function fft(re, im) {          // in-place radix-2 FFT
+function fft(re, im) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
@@ -206,7 +327,6 @@ function fft(re, im) {          // in-place radix-2 FFT
     }
   }
 }
-// Zero-phase band-pass (two Butterworth-style biquads, run forward and backward)
 function biquad(type, f0, fs) {
   const w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2);
   const b0 = type === 'lp' ? (1 - c) / 2 : (1 + c) / 2, b1 = type === 'lp' ? 1 - c : -(1 + c), a0 = 1 + al;
@@ -235,8 +355,8 @@ function bandpass(x, fs, lo = 0.6, hi = 3.3) {
 
 class Engine {
   constructor(win = 20, min = 10) { this.win = win; this.min = min; this.fs = 30; this.reset(); }
-  reset() { this.t = []; this.c = [0, 1, 2].map(() => [[], [], []]); this.sm = 0; }   // c[roi][channel]
-  add(ts, v) {                       // v = [[r,g,b] forehead, [r,g,b] left cheek, [r,g,b] right cheek]
+  reset() { this.t = []; this.c = [0, 1, 2].map(() => [[], [], []]); this.sm = 0; }
+  add(ts, v) {
     this.t.push(ts); for (let k = 0; k < 3; k++) for (let ch = 0; ch < 3; ch++) this.c[k][ch].push(v[k][ch]);
     while (this.t.length > 1 && ts - this.t[0] > this.win) {
       this.t.shift(); for (let k = 0; k < 3; k++) for (let ch = 0; ch < 3; ch++) this.c[k][ch].shift();
@@ -253,7 +373,7 @@ class Engine {
     return out;
   }
   std(a) { let m = 0; for (const v of a) m += v; m /= a.length; let s = 0; for (const v of a) s += (v - m) * (v - m); return Math.sqrt(s / a.length); }
-  pos(R, G, B, fs) {            // Wang et al. 2017, Plane-Orthogonal-to-Skin (window statistics from prefix sums)
+  pos(R, G, B, fs) {
     const n = R.length, L = Math.floor(1.6 * fs), h = new Float64Array(n);
     if (n < L + 1) return h;
     const S = () => new Float64Array(n + 1), pr = S(), pg = S(), pb = S(), prr = S(), pgg = S(), pbb = S(), prg = S(), prb = S(), pgb = S();
@@ -266,37 +386,37 @@ class Engine {
       const e = s + L, mr = (pr[e] - pr[s]) / L, mg = (pg[e] - pg[s]) / L, mb = (pb[e] - pb[s]) / L;
       const Vr = ((prr[e] - prr[s]) / L - mr * mr) / (mr * mr), Vg = ((pgg[e] - pgg[s]) / L - mg * mg) / (mg * mg), Vb = ((pbb[e] - pbb[s]) / L - mb * mb) / (mb * mb);
       const Crg = ((prg[e] - prg[s]) / L - mr * mg) / (mr * mg), Crb = ((prb[e] - prb[s]) / L - mr * mb) / (mr * mb), Cgb = ((pgb[e] - pgb[s]) / L - mg * mb) / (mg * mb);
-      const v1 = Vg + Vb - 2 * Cgb, v2 = Vg + Vb + 4 * Vr + 2 * Cgb - 4 * Crg - 4 * Crb;     // variances of (g-b) and (g+b-2r), normalised
+      const v1 = Vg + Vb - 2 * Cgb, v2 = Vg + Vb + 4 * Vr + 2 * Cgb - 4 * Crg - 4 * Crb;
       const al = Math.sqrt(Math.max(v1, 0)) / (Math.sqrt(Math.max(v2, 0)) + 1e-9);
-      const cG = (1 + al) / mg, cB = (al - 1) / mb, cR = -2 * al / mr;                     // s1 + al*s2 as one linear combination (zero mean)
+      const cG = (1 + al) / mg, cB = (al - 1) / mb, cR = -2 * al / mr;
       for (let i = s; i < e; i++) h[i] += cR * R[i] + cG * G[i] + cB * B[i];
     }
     return h;
   }
-  spectrum(pulse, fs, prior) {      // zero-padded FFT; prior = previous BPM (0 for none)
+  spectrum(pulse, fs, prior) {
     const n = pulse.length, N = fs > 45 ? 8192 : 4096, re = new Float64Array(N), im = new Float64Array(N);
     for (let i = 0; i < n; i++) re[i] = pulse[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
     fft(re, im);
     const df = fs / N, kLo = Math.ceil(0.7 / df), kHi = Math.floor(3.0 / df), pw = k => re[k] * re[k] + im[k] * im[k];
     const P = new Float64Array(kHi + 2); let pk = kLo, tot = 0;
     for (let k = kLo; k <= kHi; k++) { P[k] = pw(k); tot += P[k]; if (P[k] > P[pk]) pk = k; }
-    if (pk * df / 2 >= 0.9) {       // a peak at half the frequency that is nearly as strong means the main peak is a harmonic
+    if (pk * df / 2 >= 0.9) {
       const kh = Math.round(pk * df / 2 / df), w = Math.round(0.05 / df); let best = kh;
       for (let k = Math.max(kLo, kh - w); k <= Math.min(kHi, kh + w); k++) if (P[k] > P[best]) best = k;
       if (P[best] > 0.6 * P[pk]) pk = best;
     }
-    if (prior > 0) {                // stay near the previous estimate unless something else clearly dominates
+    if (prior > 0) {
       const kp = Math.round(prior / 60 / df), w = Math.round(12 / 60 / df); let best = -1;
       for (let k = Math.max(kLo, kp - w); k <= Math.min(kHi, kp + w); k++) if (best < 0 || P[k] > P[best]) best = k;
       if (best >= 0 && P[best] >= 0.5 * P[pk]) pk = best;
     }
     let f = pk * df;
-    const a = pw(pk - 1), b = pw(pk), c = pw(pk + 1), d = a - 2 * b + c;     // parabolic refinement
+    const a = pw(pk - 1), b = pw(pk), c = pw(pk + 1), d = a - 2 * b + c;
     if (d < 0) f += 0.5 * (a - c) / d * df;
     let sig = 0; for (let k = kLo; k <= kHi; k++) if (Math.abs(k * df - f) <= 0.1) sig += P[k];
-    return { bpm: f * 60, quality: tot > 0 ? Math.min(1, sig / tot) : 0 };   // pure noise scores ~25%
+    return { bpm: f * 60, quality: tot > 0 ? Math.min(1, sig / tot) : 0 };
   }
-  pulseData(minSec) {     // POS on forehead and each cheek, band-passed, fused by each patch's own signal quality
+  pulseData(minSec) {
     const T = this.t, ms = minSec === undefined ? this.min : minSec;
     if (T.length < 2 || T.at(-1) - T[0] < ms) return null;
     const fs = this.fs, n = Math.floor((T.at(-1) - T[0]) * fs);
@@ -312,24 +432,20 @@ class Engine {
   estimate() {
     const pd = this.pulseData(); if (!pd) return null;
     const fs = pd.fs, pulse = pd.pulse, n = pulse.length, sp = this.spectrum(pulse, fs, this.sm);
-    if (sp.quality >= MIN_Q) {   // displayed value moves at most 3 BPM per second
+    if (sp.quality >= MIN_Q) {
       if (this.sm === 0) this.sm = sp.bpm;
       else { const d = sp.bpm - this.sm; if (Math.abs(d) < 30 || sp.quality > 0.6) this.sm += Math.max(-3, Math.min(3, d * 0.4)); }
     }
-    // spectral resolution of the window (60/T BPM) shrinks with signal-to-noise; plus a 2 BPM real-world floor
     const T = n / fs, snr = sp.quality / Math.max(1 - sp.quality, 0.02);
     const sigma = Math.sqrt(((60 / T) / Math.sqrt(Math.max(snr, 0.25))) ** 2 + 4);
     return { bpm: this.sm > 0 ? this.sm : sp.bpm, raw: sp.bpm, quality: sp.quality, sigma, pulse, per: pd.per, t0: pd.t0, fs };
   }
 }
 
-/* ---------- Heartbeats and HRV ---------- */
-const HRV_WIN = 60, HRV_DEBIAS = true, RHO_MIN = 0.75, HRV_FLOOR_MAX = 45;   // HRV is only shown when measured beat-timing noise is small enough   // HRV looks at the last 60 s of beats
+/* ── HRV ─────────────────────────────────────── */
+const HRV_WIN = 60, HRV_DEBIAS = true, RHO_MIN = 0.75, HRV_FLOOR_MAX = 45;
 const parab = (p, i) => { const d = p[i - 1] - 2 * p[i] + p[i + 1]; return d < 0 ? 0.5 * (p[i - 1] - p[i + 1]) / d : 0; };
 
-// Heartbeats = peaks of the fused pulse. Candidates are found first, then every beat is aligned (sub-sample, by cross-correlation
-// with the average beat shape) in the fused pulse AND in each of the three patches' own pulses. The beat time is the mean of the
-// patches' times, and how much the patches disagree gives a measured timing-noise figure (used to correct HRV).
 function alignBeats(p, cand, fs, a, m) {
   const n = p.length, J = 2 * a + 1, T = new Float64Array(J); let used = 0;
   for (const i of cand) { if (i - a < 0 || i + a >= n) continue; for (let j = 0; j < J; j++) T[j] += p[i - a + j]; used++; }
@@ -362,17 +478,17 @@ function findBeats(pd, bpm) {
   if (!al[0]) { out.found = cand.map(i => ({ t: t0 + (i + parab(p, i)) / fs, a: Math.min(1, p[i] / mx) })); return out; }
   const found = []; let vsum = 0, vn = 0;
   cand.forEach((i, ci) => {
-    const f = al[0][ci]; if (!f || f.rho < RHO_MIN || f.amp < 0.3) return;      // too noisy to trust its timing
+    const f = al[0][ci]; if (!f || f.rho < RHO_MIN || f.amp < 0.3) return;
     const lags = []; for (let k = 1; k < al.length; k++) { const r = al[k] && al[k][ci]; if (r && r.rho >= 0.5) lags.push(r.lag); }
     let lag = f.lag;
     if (lags.length >= 2) {
       lag = lags.reduce((u, x) => u + x, 0) / lags.length;
       let v = 0; for (const x of lags) v += (x - lag) * (x - lag); v /= lags.length - 1;
-      vsum += v / lags.length; vn++;                                              // variance of the mean of the patches' times
+      vsum += v / lags.length; vn++;
     }
     found.push({ t: t0 + (i + lag) / fs, a: Math.min(1, Math.max(0.05, p[i] / mx)), rho: f.rho });
   });
-  if (vn >= 5) out.jit = Math.sqrt(vsum / vn) / fs;                              // seconds
+  if (vn >= 5) out.jit = Math.sqrt(vsum / vn) / fs;
   found.sort((x, y) => x.t - y.t);
   out.found = found.filter((b, k) => k === 0 || b.t - found[k - 1].t >= 0.5 * gap);
   return out;
@@ -380,13 +496,12 @@ function findBeats(pd, bpm) {
 function mergeBeats(arr, found, lo, hi, keepFrom, jit) {
   const keep = arr.filter(b => (b.t < lo || b.t > hi) && b.t >= keepFrom);
   const all = keep.concat(found.map(b => ({ t: b.t, a: b.a, jit }))).sort((x, y) => x.t - y.t), out = [];
-  for (const b of all) {      // refined times can land a hair away from an older copy of the same beat
+  for (const b of all) {
     const l = out[out.length - 1];
     if (l && b.t - l.t < 0.33) { if (b.a > l.a) out[out.length - 1] = b; } else out.push(b);
   }
   return out;
 }
-// Intervals between consecutive beats; implausible or outlying ones (Malik 20% rule vs. the local median) are marked invalid
 function cleanIbis(beats) {
   const iv = []; for (let i = 1; i < beats.length; i++) iv.push({ t: beats[i].t, d: beats[i].t - beats[i - 1].t, jit: beats[i].jit || 0 });
   iv.forEach((x, k) => {
@@ -402,168 +517,40 @@ function computeHRV(beats, tNow) {
   for (let k = 1; k < iv.length; k++) if (iv[k].ok && iv[k - 1].ok) { const d = iv[k].d - iv[k - 1].d; s2 += d * d; nd++; }
   if (nd < 8) return null;
   for (const x of good) jit2 += x.jit * x.jit; jit2 /= good.length;
-  const cover = good.length / (HRV_WIN / (good.reduce((u, x) => u + x.d, 0) / good.length));   // share of the window with usable beats
-  const raw = Math.sqrt(s2 / nd) * 1000, floor = Math.sqrt(6 * jit2) * 1000;       // successive differences carry 6x the timing variance
+  const cover = good.length / (HRV_WIN / (good.reduce((u, x) => u + x.d, 0) / good.length));
+  const raw = Math.sqrt(s2 / nd) * 1000, floor = Math.sqrt(6 * jit2) * 1000;
   const rmssd = HRV_DEBIAS ? Math.sqrt(Math.max(raw * raw - floor * floor, 0)) : raw;
   const mean = good.reduce((u, x) => u + x.d, 0) / good.length, sdnn = Math.sqrt(good.reduce((u, x) => u + (x.d - mean) ** 2, 0) / good.length) * 1000;
   return { rmssd, raw, floor, sdnn, n: good.length, frac: Math.min(1, cover), hr: 60 / mean };
 }
 
-/* ---------- Sound (all synthesised) ---------- */
+/* ── sound: beat tick + warning only ─────────── */
 const Snd = (() => {
-  let ctx = null, muted = false;
+  let ctx = null;
   const ensure = () => {
     if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A(); }
     if (ctx && ctx.state === 'suspended') ctx.resume();
   };
   addEventListener('pointerdown', ensure); addEventListener('keydown', ensure);
-  function tone(f, d, type, v, at, f2) {
-    if (!ctx || muted || ctx.state !== 'running') return;
-    const t = ctx.currentTime + (at || 0), o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  function tone(f, d, v, f2) {
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.03);
   }
-  return {
-    toggle() { muted = !muted; },
-    open() { tone(180, 0.45, 'sine', 0.07, 0, 55); },
-    key(n) { tone(430 + n * 38, 0.09, 'sine', 0.06); },
-    back() { tone(300, 0.07, 'sine', 0.05); },
-    bad() { tone(150, 0.18, 'sawtooth', 0.04); tone(118, 0.24, 'sawtooth', 0.04, 0.16); },
-    ok() { tone(523, 0.55, 'sine', 0.07); tone(659, 0.55, 'sine', 0.07, 0.13); tone(784, 0.8, 'sine', 0.07, 0.26); },
-    beat() { tone(82, 0.15, 'sine', 0.13, 0, 46); tone(64, 0.13, 'sine', 0.07, 0.17, 40); },
-    lock() { tone(660, 0.25, 'sine', 0.035); tone(990, 0.4, 'sine', 0.035, 0.1); },
-    warn() { tone(520, 0.12, 'sine', 0.035); tone(390, 0.2, 'sine', 0.035, 0.1); },
-  };
+  return { beat: () => tone(82, 0.15, 0.13, 46), warn: () => tone(520, 0.12, 0.035) };
 })();
 
-/* ---------- Unlock flow ---------- */
-const PASS = '5173';   // note: a static page can only gate, not truly protect
-const isUnlocked = () => { try { return /(?:^|; )unlocked=1/.test(document.cookie) || localStorage.getItem('unlocked') === '1'; } catch (e) { return false; } };
-const remember = () => {
-  document.cookie = 'unlocked=1; max-age=315360000; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
-  try { localStorage.setItem('unlocked', '1'); } catch (e) {}
-};
-let entry = '', busy = false;
-const dots = [...document.querySelectorAll('.dot')];
-function paintDots() { dots.forEach((d, i) => d.classList.toggle('f', i < entry.length)); }
-function openPad() {
-  entry = ''; busy = false; paintDots(); $('dots').className = '';
-  Snd.open(); document.body.classList.add('padon'); $('pad').classList.add('on');
-}
-function closePad() { document.body.classList.remove('padon'); $('pad').classList.remove('on'); }
-function press(k) {
-  if (busy) return;
-  if (k === '⌫') { entry = entry.slice(0, -1); Snd.back(); }
-  else if (/^\d$/.test(k) && entry.length < 4) { entry += k; Snd.key(+k); }
-  paintDots();
-  if (entry.length === 4) {
-    busy = true;
-    setTimeout(() => {
-      if (entry === PASS) { $('dots').className = 'ok'; Snd.ok(); remember(); setTimeout(showApp, 750); }
-      else { $('dots').className = 'bad'; Snd.bad(); setTimeout(() => { entry = ''; paintDots(); $('dots').className = ''; busy = false; }, 600); }
-    }, 160);
-  }
-}
-['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k => {
-  const b = document.createElement('button'); b.className = 'k'; b.textContent = k;
-  if (!k) b.style.visibility = 'hidden'; else b.onclick = () => press(k);
-  $('keys').appendChild(b);
-});
-$('unlock').onclick = openPad;
-$('byt').onclick = () => {      // clicking the credit forgets this device and returns to /unlock?
-  try {
-    document.cookie = 'unlocked=; max-age=0; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
-    localStorage.removeItem('unlocked');
-  } catch (e) {}
-  Snd.back(); document.body.style.transition = 'opacity .45s'; document.body.style.opacity = '0';
-  setTimeout(() => location.reload(), 480);
-};
-function showApp() {
-  document.body.classList.remove('light', 'padon'); $('pad').classList.remove('on');
-  $('landing').classList.add('gone'); $('app').classList.add('on');
-  layoutFace(); $('guide').classList.add('on');       // show the how-to first; the camera starts when "start" is pressed
-}
-function beginMeasuring() {
-  if (!$('guide').classList.contains('on')) return;
-  $('guide').classList.remove('on'); Snd.open(); layoutFace(); startCamera();
-}
-$('start').onclick = beginMeasuring;
-
-/* ---------- Landing: cursor-driven skyline ---------- */
-// Two layers of procedural buildings (far = dim and lazy, near = bright and springy). Every building has a damped spring that pulls its
-// current height h toward a target height set by the cursor:
-//   gauss = exp( -dx^2 / (2 * (sig*W)^2) )       dx = horizontal distance from the cursor to the building's centre
-//   toCursor = H - cursorY                        pixels from the ground up to the cursor
-//   target = rest + gauss * reach * ( toCursor * (0.8 + 0.45*r) + 0.12*H*max )
-// So buildings right under the cursor grow until their roofs reach roughly the cursor's height (r and max give each one its own
-// skyline-like variation), neighbours fall off with the gaussian, and buildings far away just sit at their low resting height.
-// Move the cursor up and the whole bump rises; move it sideways and the bump travels. The text is black and sits above the canvas,
-// so it only shows where a bright building passes behind it: raise the skyline past the text and it is revealed.
-const sky = { c: $('sky'), x: null, W: 0, H: 0, dpr: 1, far: null, near: null, cx: 0, cy: 0, tx: 0, ty: 0, lastMove: -1e9, last: 0, on: false };
-function skyRng(seed) { return () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; }
-function skyLayer(rand, W, wMin, wMax, hMin, hMax, gap, k, c, sig, reach) {
-  const list = []; let x = -rand() * 24;
-  while (x < W) {
-    const w = wMin + rand() * (wMax - wMin), tall = rand() < 0.14;
-    list.push({ x, w, max: tall ? 0.72 + rand() * 0.28 : hMin + rand() * (hMax - hMin), r: rand(), h: 0, v: 0, ph: rand() * 6.283, ant: tall && rand() < 0.6, seed: Math.floor(rand() * 97) });
-    x += w + rand() * gap;
-  }
-  return { list, k, c, sig, reach };
-}
-function skyBuild() {
-  const c = sky.c; sky.dpr = Math.min(2, window.devicePixelRatio || 1); sky.W = innerWidth; sky.H = innerHeight;
-  c.width = Math.round(sky.W * sky.dpr); c.height = Math.round(sky.H * sky.dpr); sky.x = c.getContext('2d');
-  const r = skyRng(20241); sky.cx = sky.tx = sky.W / 2; sky.cy = sky.ty = sky.H * 0.6;
-  sky.far = skyLayer(r, sky.W, 20, 44, 0.14, 0.46, 6, 55, 9.5, 0.17, 0.72);       // distant: dim, slower, wider reach, a bit lower
-  sky.near = skyLayer(r, sky.W, 24, 60, 0.18, 0.60, 5, 150, 14, 0.105, 1);         // close: bright, springy, tighter reach
-}
-function skyTarget(b, cx, cy, W, H, t, sigma, reach) {
-  const dx = b.x + b.w / 2 - cx, g = Math.exp(-(dx * dx) / (2 * sigma * sigma * W * W));
-  const toCursor = Math.max(0, H - cy);
-  const rest = H * (0.02 + 0.06 * b.max) + H * 0.008 * Math.sin(t * 1.3 + b.ph);   // low resting skyline that slowly breathes
-  return Math.min(H * 0.97, rest + g * reach * (toCursor * (0.8 + 0.45 * b.r) + H * 0.12 * b.max));
-}
-function skyStep(dt, now) {
-  const W = sky.W, H = sky.H, t = now / 1000;
-  let tx = sky.tx, ty = sky.ty;
-  if (now - sky.lastMove > 3000) { tx = W * (0.5 + 0.36 * Math.sin(t * 0.31)); ty = H * (0.5 + 0.2 * Math.sin(t * 0.23 + 1.2)); }   // idle: a virtual cursor drifts across
-  const a = 1 - Math.exp(-dt * 9); sky.cx += (tx - sky.cx) * a; sky.cy += (ty - sky.cy) * a;
-  for (const L of [sky.far, sky.near]) for (const b of L.list) {
-    const target = skyTarget(b, sky.cx, sky.cy, W, H, t, L.sig, L.reach);
-    b.v += (L.k * (target - b.h) - L.c * b.v) * dt; b.h += b.v * dt;                // damped spring
-    if (b.h < 0) { b.h = 0; b.v = 0; }
-  }
-}
-function skyDraw() {
-  const x = sky.x, W = sky.W, H = sky.H; x.setTransform(sky.dpr, 0, 0, sky.dpr, 0, 0); x.clearRect(0, 0, W, H);
-  x.fillStyle = 'rgba(236,236,230,.26)'; for (const b of sky.far.list) x.fillRect(b.x, H - b.h, b.w, b.h);
-  for (const b of sky.near.list) {
-    x.fillStyle = '#ecece6'; x.fillRect(b.x, H - b.h, b.w, b.h);
-    if (b.ant && b.h > H * 0.45) x.fillRect(b.x + b.w / 2 - 1, H - b.h - 20, 2, 20);
-    if (b.h > 40) {                                                                // windows, as faint dark cut-outs
-      x.fillStyle = 'rgba(0,0,0,.16)';
-      for (let r = 0, y = H - b.h + 10; y < H - 8; r++, y += 15) for (let k = 0, wx = b.x + 6; wx < b.x + b.w - 8; k++, wx += 10) if ((r * 7 + k * 13 + b.seed) % 5 < 3) x.fillRect(wx, y, 4, 6);
-    }
-  }
-  x.fillStyle = 'rgba(236,236,230,.18)'; x.fillRect(0, H - 1, W, 1);
-}
-function skyLoop(now) {
-  if ($('landing').classList.contains('gone')) { sky.on = false; return; }      // unlocked: stop for good
-  requestAnimationFrame(skyLoop);
-  if ($('pad').classList.contains('on')) { sky.last = now; return; }             // keypad is open: nothing to draw
-  const dt = Math.min(0.05, (now - (sky.last || now)) / 1000); sky.last = now;
-  skyStep(dt, now); skyDraw();
-}
-function skyStart() { skyBuild(); sky.on = true; requestAnimationFrame(skyLoop); }
-addEventListener('pointermove', e => { sky.tx = e.clientX; sky.ty = e.clientY; sky.lastMove = performance.now(); });
-addEventListener('resize', () => { if (sky.on) skyBuild(); });
-
-/* ---------- Measurement ---------- */
-const video = $('video'), work = document.createElement('canvas'), wctx = work.getContext('2d', { willReadFrequently: true });
+/* ═══════════════════════════════════════════════
+   UI LOGIC
+   ═══════════════════════════════════════════════ */
+const video = $('video'), work = document.createElement('canvas');
+const wctx = work.getContext('2d', { willReadFrequently: true });
+const tiny = document.createElement('canvas'), tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));
 const engine = new Engine();
-const tiny = document.createElement('canvas'), tctx = (tiny.width = 16, tiny.height = 9, tiny.getContext('2d', { willReadFrequently: true }));   // for overall scene brightness
+
 let stream = null, track = null, running = false, gen = 0, detector = null, loadingDet = null;
 let lastDet = 0, detEvery = 500, target = null, cur = null, noFaceSince = null, lostReset = false;
 let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = null, flagUntil = 0, mv = [];
@@ -571,8 +558,44 @@ let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
 let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
 let clk = null, beatsT = [], tlPulse = null, tlMx = 1, flashAt = -1e9, wasOk = false, hrHidden = false, curOk = false, curBpm = 60;
 const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
-const TL_WIN = 20;   // seconds shown on the beat timeline
-const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;   // stream time "now", for smooth scrolling
+const TL_WIN = 20;
+const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
+
+/* boot + guide */
+$('boot-start').onclick = () => startSession();
+$('boot-guide').onclick = () => $('guide').classList.add('on');
+$('guide-close').onclick = () => $('guide').classList.remove('on');
+$('btn-start').onclick = () => startSession();
+$('btn-stop').onclick = () => stopSession();
+$('btn-export').onclick = () => {
+  const all = [];
+  for (const r of rows) all.push({ type: 'reading', ...r });
+  for (const r of rawRows) all.push({ type: 'raw', ...r });
+  if (all.length) download('pulse-data.csv', all);
+};
+
+function setStatus(text, live) {
+  $('status-text').textContent = text;
+  $('status').classList.toggle('live', !!live);
+}
+function startSession() {
+  $('boot').classList.add('gone');
+  $('app').classList.add('on');
+  setStatus('starting…', false);
+  layoutFace();
+  startCamera();
+  $('btn-start').disabled = true;
+  $('btn-stop').disabled = false;
+  $('btn-export').disabled = false;
+}
+function stopSession() {
+  running = false; gen++;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  setStatus('stopped', false);
+  $('btn-start').disabled = false;
+  $('btn-stop').disabled = true;
+  $('cam-empty').style.display = 'grid';
+}
 
 async function loadDetector() {
   if (detector || loadingDet) return loadingDet;
@@ -583,13 +606,14 @@ async function loadDetector() {
       const fs = await m.FilesetResolver.forVisionTasks(`${base}/wasm`);
       detector = await m.FaceDetector.createFromOptions(fs, {
         baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite' },
-        runningMode: 'VIDEO' });
-    } catch (e) { detector = null; console.warn('Face detector unavailable, using centre box', e); }
+        runningMode: 'VIDEO'
+      });
+    } catch (e) { detector = null; console.warn('Face detector unavailable', e); }
   })();
   return loadingDet;
 }
 function updateBox(now, ts, W, H) {
-  if (detector && now - lastDet > detEvery) {          // detection is heavy: ~2x/s, backs off if slow
+  if (detector && now - lastDet > detEvery) {
     lastDet = now;
     try {
       const t0 = performance.now(), dets = detector.detectForVideo(work, t0).detections;
@@ -613,7 +637,7 @@ function updateBox(now, ts, W, H) {
     if (ts - noFaceSince > 1.5) cur = null;
   }
 }
-function faceRois(b, W, H) {      // forehead + both cheeks
+function faceRois(b, W, H) {
   const raw = [
     [b.x + b.w * 0.28, b.y + b.h * (b.det ? -0.13 : 0.02), b.w * 0.44, b.h * 0.17],
     [b.x + b.w * 0.11, b.y + b.h * 0.51, b.w * 0.26, b.h * 0.16],
@@ -625,19 +649,19 @@ function faceRois(b, W, H) {      // forehead + both cheeks
     return [x, y, Math.max(2, Math.min(w, W - x)), Math.max(2, Math.min(h, H - y))];
   });
 }
-function sampleRoi(x, y, w, h) {   // mean RGB of skin pixels (darker hair/brow pixels dropped)
+function sampleRoi(x, y, w, h) {
   const d = wctx.getImageData(x, y, w, h).data, n = d.length / 4; let s = 0;
   for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
   const lim = 0.65 * s / n; let r = 0, g = 0, b = 0, c = 0;
   for (let i = 0; i < d.length; i += 4) {
-    if (d[i] > 249 || d[i + 1] > 249 || d[i + 2] > 249) continue;                              // clipped highlights carry no pulse
-    if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < lim) continue;                    // hair, brows, shadows
+    if (d[i] > 249 || d[i + 1] > 249 || d[i + 2] > 249) continue;
+    if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < lim) continue;
     r += d[i]; g += d[i + 1]; b += d[i + 2]; c++;
   }
   if (!c) return [s / n, s / n, s / n];
   return [r / c, g / c, b / c];
 }
-async function lockCamera(tr) {     // freeze auto exposure / white balance where the browser allows it
+async function lockCamera(tr) {
   try {
     const caps = tr.getCapabilities ? tr.getCapabilities() : {}, st = tr.getSettings ? tr.getSettings() : {}, adv = {};
     if (caps.exposureMode && caps.exposureMode.includes('manual')) {
@@ -653,30 +677,37 @@ async function startCamera() {
   if (running) return;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }, audio: false });
-  } catch (e) { $('msg').textContent = 'camera blocked'; return; }
+  } catch (e) {
+    setStatus('camera blocked', false);
+    $('boot').classList.remove('gone');
+    $('btn-start').disabled = false;
+    return;
+  }
   video.srcObject = stream; await video.play();
   work.width = 480; work.height = Math.round(480 * video.videoHeight / video.videoWidth);
   track = stream.getVideoTracks()[0];
   const g = ++gen; setTimeout(() => { if (gen === g && track) lockCamera(track); }, 2500);
-  loadDetector(); running = true; schedule(g);
+  loadDetector();
+  running = true;
+  $('cam-empty').style.display = 'none';
+  setStatus('live', true);
+  schedule(g);
 }
-// one sample per real camera frame, stamped with the frame's own capture time
 function schedule(g) {
   if (!running || g !== gen) return;
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => { schedule(g); if (g === gen) onFrame(now, meta); });
   else requestAnimationFrame(now => { schedule(g); if (g === gen) onFrame(now, {}); });
 }
-
-function setHidden(v) {      // hide the number (face gone, or an implausible rate)
-  if (v === hrHidden) return; hrHidden = v; $('hr').classList.toggle('hide', v);
+function setHidden(v) {
+  if (v === hrHidden) return; hrHidden = v;
   if (v) { $('qbar').style.width = '0px'; beat.on = false; wasOk = false; curOk = false; }
 }
-function resetSignal() { engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0; }   // old beats are kept: HRV simply sees a gap
+function resetSignal() { engine.reset(); prevLum = null; tlPulse = null; beat.on = false; wasOk = false; curOk = false; streak = 0; }
 
 function onFrame(now, meta) {
   if (useCap === null) useCap = typeof meta.captureTime === 'number';
   const ts = (useCap ? meta.captureTime : now) / 1000;
-  if (!fsSet && prevRawTs) {          // measure the camera's real frame rate once: 60 fps cameras get a 60 Hz pipeline
+  if (!fsSet && prevRawTs) {
     dts.push(ts - prevRawTs);
     if (dts.length >= 45) { dts.sort((a, b) => a - b); const md = dts[dts.length >> 1]; engine.fs = md > 0 && 1 / md > 48 ? 60 : 30; engine.reset(); fsSet = true; }
   }
@@ -686,25 +717,26 @@ function onFrame(now, meta) {
   const W = work.width, H = work.height;
   wctx.drawImage(video, 0, 0, W, H);
   updateBox(now, ts, W, H);
-  if (noFaceSince !== null && ts - noFaceSince >= 3) setHidden(true);     // no face for 3 s: hide the heart rate
+  if (noFaceSince !== null && ts - noFaceSince >= 3) { setHidden(true); $('hero').classList.add('low'); }
   if (!cur) {
-    if (!lostReset) { resetSignal(); lostReset = true; $('hr').classList.add('low'); }
+    if (!lostReset) { resetSignal(); lostReset = true; $('hero').classList.add('low'); }
     setWarns([]); drawPreview(null); return;
   }
   lostReset = false;
   const rois = faceRois(cur, W, H), ms = rois.map(r => sampleRoi(...r));
   const m = [0, 1, 2].map(i => (ms[0][i] + ms[1][i] + ms[2][i]) / 3);
   mv.push({ t: ts, x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 }); while (mv[0].t < ts - 1) mv.shift();
-  const d = Math.hypot(mv.at(-1).x - mv[0].x, mv.at(-1).y - mv[0].y) / cur.w;   // how far the face travelled in 1 s
+  const d = Math.hypot(mv.at(-1).x - mv[0].x, mv.at(-1).y - mv[0].y) / cur.w;
   if (d > 0.12) { flagUntil = ts + 1.5; moveUntil = ts + 1.5; }
   if (d > 0.35) resetSignal();
-  const lum = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2];   // a heartbeat moves brightness ~1%; big jumps are artifacts
+  const lum = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2];
   if (prevLum !== null) { const j = Math.abs(lum - prevLum) / prevLum; if (j > 0.10) { resetSignal(); flagUntil = ts + 2; jumpUntil = ts + 2; } else if (j > 0.04) { flagUntil = ts + 2; jumpUntil = ts + 2; } }
   prevLum = lum; engine.add(ts, ms);
-  if (frame % 6 === 0) {                     // light check: overall scene brightness and face brightness (smoothed, with hysteresis)
+  if (frame % 6 === 0) {
     tctx.drawImage(work, 0, 0, 16, 9); const td = tctx.getImageData(0, 0, 16, 9).data; let sum = 0;
     for (let i = 0; i < td.length; i += 4) sum += 0.299 * td[i] + 0.587 * td[i + 1] + 0.114 * td[i + 2];
-    frameLumS = frameLumS < 0 ? sum / 144 : frameLumS * 0.8 + sum / 144 * 0.2; faceLumS = faceLumS < 0 ? lum : faceLumS * 0.8 + lum * 0.2;
+    frameLumS = frameLumS < 0 ? sum / 144 : frameLumS * 0.8 + sum / 144 * 0.2;
+    faceLumS = faceLumS < 0 ? lum : faceLumS * 0.8 + lum * 0.2;
     if (!dark && (frameLumS < 70 || faceLumS < 40)) dark = true; else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
   }
   updateWarns(ts);
@@ -712,31 +744,32 @@ function onFrame(now, meta) {
   if (rawRows.length > 30000) rawRows.splice(0, 3000);
   drawPreview(rois);
 
-  if (ts - lastUi >= 1) {                    // full estimate once a second
+  if (ts - lastUi >= 1) {
     lastUi = ts; lastPulse = ts;
     const res = engine.estimate(); if (res) handleEstimate(res, ts);
-  } else if (curOk && ts - lastPulse >= 0.25) {   // beat timeline refreshes 4x a second
+  } else if (curOk && ts - lastPulse >= 0.25) {
     lastPulse = ts; const pd = engine.pulseData();
     if (pd) { updateBeats(pd, curBpm, true); planFromBeats(curBpm); }
   }
 }
 function handleEstimate(res, ts) {
-  const moving = ts < flagUntil, bpm = Math.round(res.bpm), plausible = bpm >= 50;   // 40s are hidden
-  streak = res.quality >= MIN_Q ? streak + 1 : 0;                                    // a good signal must hold for 2 readings in a row
+  const moving = ts < flagUntil, bpm = Math.round(res.bpm), plausible = bpm >= 50;
+  streak = res.quality >= MIN_Q ? streak + 1 : 0;
   const pdx = { pulse: res.pulse, per: res.per, t0: res.t0, fs: res.fs }, fb = findBeats(pdx, res.bpm);
-  const cover = fb.found.length / (((fb.hi - fb.lo) * res.bpm / 60) || 1);          // share of expected beats that were actually found
+  const cover = fb.found.length / (((fb.hi - fb.lo) * res.bpm / 60) || 1);
   const ok = streak >= 2 && cover >= 0.5 && !moving && plausible;
   setHidden(!plausible);
-  $('hr').classList.toggle('low', !ok);
-  $('bpm').textContent = bpm; $('pm').textContent = '±' + Math.max(2, Math.round(res.sigma));
-  if (!hrHidden) { $('qbar').style.width = Math.round(res.quality * 320) + 'px'; $('qbar').style.background = ok ? '#ff4d5e' : '#333'; }
-  if (ok && !wasOk) Snd.lock();
+  $('hero').classList.toggle('low', !ok);
+  $('bpm').textContent = bpm;
+  $('pm').textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '';
+  if (!hrHidden) { $('qbar').style.width = Math.round(res.quality * 100) + '%'; $('qbar').style.background = ok ? 'var(--accent)' : 'var(--border)'; }
   wasOk = ok; curOk = ok; curBpm = res.bpm;
   const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
   updateBeats(pdx, res.bpm, ok, fb);
   if (ok) planFromBeats(res.bpm); else beat.on = false;
-  const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;   // only trusted when beat timing is clean
-  $('rmssd').textContent = h ? Math.round(h.rmssd) : '--'; $('hrv').classList.toggle('low', !hrvOk);
+  const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
+  $('rmssd').textContent = h ? Math.round(h.rmssd) : '—';
+  $('hrv').classList.toggle('low', !hrvOk);
   rows.push({ time: new Date().toISOString(), bpm, raw_bpm: res.raw.toFixed(1), signal_pct: Math.round(res.quality * 100), plus_minus: res.sigma.toFixed(1),
     greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
     sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
@@ -745,58 +778,62 @@ function updateBeats(pd, bpm, ok, fb) {
   tlPulse = pd;
   let mx = 0; for (const v of pd.pulse) mx = Math.max(mx, Math.abs(v));
   tlMx = tlMx === 1 ? (mx || 1) : tlMx * 0.6 + (mx || tlMx) * 0.4;
-  if (!ok) return;                                   // never mark beats on a noisy signal
+  if (!ok) return;
   const f = fb || findBeats(pd, bpm), tEnd = pd.t0 + (pd.pulse.length - 1) / pd.fs;
   beatsT = mergeBeats(beatsT, f.found, f.lo, f.hi, tEnd - HRV_WIN - 20, f.jit);
 }
-function planFromBeats(bpm) {    // time the number pulse and sound to the next beat after the last detected one
+function planFromBeats(bpm) {
   if (!beatsT.length || !clk) { beat.on = false; return; }
   const per = 60 / bpm, tr = renderT(performance.now()), last = beatsT[beatsT.length - 1].t;
   const k = Math.max(1, Math.ceil((tr + 0.15 - last) / per));
   beat.per = per * 1000; beat.at = performance.now() + (last + k * per - tr) * 1000; beat.on = true;
 }
 
-/* ---------- Drawing ---------- */
+/* ── drawing ─────────────────────────────────── */
 function drawPreview(rois) {
   const c = $('face'), x = c.getContext('2d'), CW = c.width, CH = c.height, vw = video.videoWidth, vh = video.videoHeight;
-  x.save(); x.fillStyle = '#0a0a0a'; x.fillRect(0, 0, CW, CH); x.translate(CW, 0); x.scale(-1, 1);   // mirrored, like a mirror
+  x.save(); x.fillStyle = '#1e2126'; x.fillRect(0, 0, CW, CH); x.translate(CW, 0); x.scale(-1, 1);
   if (!rois) {
-    const s = Math.max(CW / vw, CH / vh); x.globalAlpha = 0.28;
+    const s = Math.max(CW / vw, CH / vh); x.globalAlpha = 0.2;
     x.drawImage(video, (vw - CW / s) / 2, (vh - CH / s) / 2, CW / s, CH / s, 0, 0, CW, CH); x.restore(); return;
   }
   const k = vw / work.width, cw = cur.w * 2.1, ch = cw * CH / CW, sx = cur.x + cur.w / 2 - cw / 2, sy = cur.y + cur.h * 0.42 - ch / 2;
   x.drawImage(video, sx * k, sy * k, cw * k, ch * k, 0, 0, CW, CH);
   const fl = flashLevel(performance.now());
-  x.strokeStyle = fl > 0.03 ? `rgba(255,77,94,${(0.45 + 0.5 * fl).toFixed(2)})` : 'rgba(255,255,255,.4)'; x.lineWidth = 1.5;
+  x.strokeStyle = fl > 0.03 ? `rgba(229,72,77,${(0.55 + 0.45 * fl).toFixed(2)})` : 'rgba(255,255,255,.25)'; x.lineWidth = 1.5;
   for (const [rx, ry, rw, rh] of rois) x.strokeRect((rx - sx) / cw * CW, (ry - sy) / ch * CH, rw / cw * CW, rh / ch * CH);
   x.restore();
 }
-function layoutFace() {   // the preview is exactly as tall as its row, 6:7
-  const f = $('face'), hh = f.parentElement.clientHeight;
-  if (hh > 0) {
-    f.style.aspectRatio = 'auto'; f.style.height = hh + 'px'; f.style.width = Math.floor(hh * 6 / 7) + 'px';
-    const fl = $('flash'); fl.style.width = f.style.width; fl.style.height = f.style.height;
-  }
+function layoutFace() {
+  const f = $('face'), wrap = f.parentElement;
+  const hh = wrap.clientHeight, ww = wrap.clientWidth;
+  const ratio = 480 / 560;
+  let w = ww, h = w / ratio;
+  if (h > hh) { h = hh; w = h * ratio; }
+  f.width = 480; f.height = 560;
+  f.style.width = Math.floor(w) + 'px'; f.style.height = Math.floor(h) + 'px';
+  $('flash').style.width = f.style.width; $('flash').style.height = f.style.height;
+  $('flash').style.left = Math.floor((ww - w) / 2) + 'px';
+  $('flash').style.top = Math.floor((hh - h) / 2) + 'px';
 }
 addEventListener('resize', layoutFace);
 const dpr = Math.min(2, window.devicePixelRatio || 1);
 function fit(c) { const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
-// Timeline of detected heartbeats: the pulse trace scrolls right-to-left, each beat gets a marker and a tick, "now" is the right edge
 function drawTimeline(nowMs) {
   const c = $('tl'); fit(c); const x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
-  const xr = w - 36 * dpr, yw = h * 0.42, A = h * 0.26, lane = h * 0.86;
+  const xr = w - 8 * dpr, yw = h * 0.45, A = h * 0.28, lane = h * 0.85;
   const tr = clk ? renderT(nowMs) : 0, X = t => xr - (tr - t) / TL_WIN * xr;
   x.lineWidth = dpr; x.strokeStyle = 'rgba(255,255,255,.05)';
   if (clk) for (let t = Math.floor(tr / 5) * 5; t > tr - TL_WIN; t -= 5) { x.beginPath(); x.moveTo(X(t), 0); x.lineTo(X(t), h); x.stroke(); }
-  x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.moveTo(0, yw); x.lineTo(xr, yw); x.stroke();           // baseline
-  x.beginPath(); x.moveTo(0, lane); x.lineTo(xr, lane); x.stroke();                                               // beat lane
+  x.strokeStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.moveTo(0, yw); x.lineTo(xr, yw); x.stroke();
+  x.beginPath(); x.moveTo(0, lane); x.lineTo(xr, lane); x.stroke();
   const flash = Math.max(0, 1 - (nowMs - flashAt) / 700);
-  x.strokeStyle = `rgba(255,255,255,${(0.14 + 0.5 * flash).toFixed(3)})`; x.beginPath(); x.moveTo(xr, 0); x.lineTo(xr, h); x.stroke();   // now
-  if (clk && tlPulse) {                                      // pulse trace
-    const { pulse: p, t0, fs } = tlPulse, g = x.createLinearGradient(0, 0, xr, 0);
-    const a = curOk ? 0.75 : 0.22;
+  x.strokeStyle = `rgba(255,255,255,${(0.12 + 0.5 * flash).toFixed(3)})`; x.beginPath(); x.moveTo(xr, 0); x.lineTo(xr, h); x.stroke();
+  if (clk && tlPulse) {
+    const { pulse: p, t0, fs } = tlPulse, a = curOk ? 0.75 : 0.22;
+    const g = x.createLinearGradient(0, 0, xr, 0);
     g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, `rgba(255,255,255,${(a * 0.5).toFixed(2)})`); g.addColorStop(1, `rgba(255,255,255,${a})`);
-    x.strokeStyle = g; x.lineWidth = 1.6 * dpr; x.lineJoin = 'round'; x.beginPath(); let started = false;
+    x.strokeStyle = g; x.lineWidth = 1.4 * dpr; x.lineJoin = 'round'; x.beginPath(); let started = false;
     for (let i = Math.max(0, Math.floor((tr - TL_WIN - t0) * fs)); i < p.length; i++) {
       const px = X(t0 + i / fs), py = yw - Math.max(-1.3, Math.min(1.3, p[i] / tlMx)) * A;
       if (!started) { x.moveTo(px, py); started = true; } else x.lineTo(px, py);
@@ -804,28 +841,30 @@ function drawTimeline(nowMs) {
     x.stroke();
   }
   x.lineCap = 'round';
-  for (let i = 0; i < beatsT.length; i++) {                  // detected beats
+  for (let i = 0; i < beatsT.length; i++) {
     const b = beatsT[i], bx = X(b.t); if (bx < 0 || bx > xr + 2) continue;
     const al = Math.max(0.15, Math.pow(1 - (tr - b.t) / TL_WIN, 0.8)), by = yw - Math.min(1, b.a) * A;
-    x.strokeStyle = `rgba(255,77,94,${(al * 0.3).toFixed(3)})`; x.lineWidth = dpr; x.beginPath(); x.moveTo(bx, by); x.lineTo(bx, lane); x.stroke();
-    x.strokeStyle = `rgba(255,77,94,${al.toFixed(3)})`; x.lineWidth = 2.6 * dpr; x.beginPath(); x.moveTo(bx, lane - 9 * dpr); x.lineTo(bx, lane + 9 * dpr); x.stroke();
-    x.fillStyle = `rgba(255,77,94,${al.toFixed(3)})`; x.beginPath(); x.arc(bx, by, 3.4 * dpr, 0, 6.2832); x.fill();
-    if (i > 0) {                                             // gap to the previous beat
-      const px = X(beatsT[i - 1].t); x.strokeStyle = `rgba(255,255,255,${(al * 0.18).toFixed(3)})`; x.lineWidth = dpr;
+    x.strokeStyle = `rgba(229,72,77,${(al * 0.3).toFixed(3)})`; x.lineWidth = dpr; x.beginPath(); x.moveTo(bx, by); x.lineTo(bx, lane); x.stroke();
+    x.strokeStyle = `rgba(229,72,77,${al.toFixed(3)})`; x.lineWidth = 2.4 * dpr; x.beginPath(); x.moveTo(bx, lane - 8 * dpr); x.lineTo(bx, lane + 8 * dpr); x.stroke();
+    x.fillStyle = `rgba(229,72,77,${al.toFixed(3)})`; x.beginPath(); x.arc(bx, by, 3 * dpr, 0, 6.2832); x.fill();
+    if (i > 0) {
+      const px = X(beatsT[i - 1].t);
+      x.strokeStyle = `rgba(255,255,255,${(al * 0.15).toFixed(3)})`; x.lineWidth = dpr;
       x.beginPath(); x.moveTo(px + 3 * dpr, lane); x.lineTo(bx - 3 * dpr, lane); x.stroke();
     }
   }
-  if (flash > 0) {                                           // ring on the now-line at each beat
-    x.strokeStyle = `rgba(255,77,94,${(flash * flash * 0.7).toFixed(3)})`; x.lineWidth = 1.6 * dpr;
+  if (flash > 0) {
+    x.strokeStyle = `rgba(229,72,77,${(flash * flash * 0.7).toFixed(3)})`; x.lineWidth = 1.6 * dpr;
     x.beginPath(); x.arc(xr, yw, (5 + 26 * (1 - flash)) * dpr, 0, 6.2832); x.stroke();
   }
 }
-function flashLevel(nowMs) { const f = Math.max(0, 1 - (nowMs - flashAt) / 600); return f * f; }     // 1 at the beat, fades to 0
-function flashFace(nowMs) { $('flash').style.opacity = cur && curOk ? (0.55 * flashLevel(nowMs)).toFixed(3) : '0'; }   // face flashes red on each beat, like the red plot marks
+function flashLevel(nowMs) { const f = Math.max(0, 1 - (nowMs - flashAt) / 600); return f * f; }
+function flashFace(nowMs) { $('flash').style.opacity = cur && curOk ? (0.6 * flashLevel(nowMs)).toFixed(3) : '0'; }
 
 function updateWarns(ts) {
   const w = [];
-  if (ts < moveUntil) w.push('too much movement'); else if (ts < jumpUntil) w.push('lighting is changing');
+  if (ts < moveUntil) w.push('too much movement');
+  else if (ts < jumpUntil) w.push('lighting is changing');
   if (dark) w.push('not enough light');
   setWarns(w);
 }
@@ -837,7 +876,7 @@ function setWarns(w) {
 }
 function loop(nowMs) {
   requestAnimationFrame(loop);
-  if (!$('app').classList.contains('on')) return;
+  if (!$('app').classList.contains('on') || !running) return;
   if (beat.on && nowMs >= beat.at) {
     flashAt = nowMs; Snd.beat();
     const el = $('bpm'); el.classList.remove('beat'); void el.offsetWidth; el.classList.add('beat');
@@ -845,28 +884,18 @@ function loop(nowMs) {
   }
   drawTimeline(nowMs); flashFace(nowMs);
 }
+requestAnimationFrame(loop);
 
-/* ---------- Keys: M mute, E readings CSV, R raw CSV, I beat intervals CSV ---------- */
-function toCsv(list) { const cols = Object.keys(list[0] || {}); return cols.join(',') + '\n' + list.map(r => cols.map(c => r[c]).join(',')).join('\n'); }
+/* CSV helper */
+function toCsv(list) {
+  const cols = Array.from(new Set(list.flatMap(Object.keys)));
+  return cols.join(',') + '\n' + list.map(r => cols.map(c => r[c] ?? '').join(',')).join('\n');
+}
 function download(name, list) {
   if (!list.length) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(list)], { type: 'text/csv' }));
   a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-addEventListener('keydown', e => {
-  if ($('guide').classList.contains('on')) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); beginMeasuring(); } return; }
-  if ($('pad').classList.contains('on')) {
-    if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('⌫'); else if (e.key === 'Escape') closePad();
-    return;
-  }
-  if (!$('app').classList.contains('on')) return;
-  const k = e.key.toLowerCase();
-  if (k === 'm') Snd.toggle(); else if (k === 'e') download('rppg-readings.csv', rows); else if (k === 'r') download('rppg-raw-rgb.csv', rawRows);
-  else if (k === 'i') download('rppg-beat-intervals.csv', cleanIbis(beatsT).map(x => ({ beat_time_s: x.t.toFixed(3), interval_ms: (x.d * 1000).toFixed(1), valid: x.ok ? 1 : 0 })));
-});
-
-requestAnimationFrame(loop);
-if (isUnlocked()) showApp(); else skyStart();
 })();
 </script>
 </body>
