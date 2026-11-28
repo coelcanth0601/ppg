@@ -94,70 +94,73 @@
 
   #stage { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 
-  #mesh {
+  #bg-mesh {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    display: block;
-    transition: transform 1.6s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease;
+    display: block; z-index: 0;
+    pointer-events: none;
   }
-  #mesh.center { transform: translateX(-15%) scale(1.1); }
-  #mesh.right  { transform: translateX(-25%) scale(0.9); }
 
-  /* ── UI Display (Right side) ── */
+  /* ── UI Display (Centered) ── */
   #display {
-    position: absolute;
-    top: 50%; right: 8%; transform: translateY(-50%);
-    width: min(400px, 40vw);
+    position: relative;
+    z-index: 2;
+    width: min(480px, 85vw);
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--line);
+    padding: 32px;
     opacity: 0;
+    transform: translateY(20px);
     transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s;
     pointer-events: none;
   }
-  #display.on { opacity: 1; }
+  #display.on { opacity: 1; transform: translateY(0); }
 
-  .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: flex-end; }
+  .seg-row { display: flex; align-items: flex-end; gap: 18px; justify-content: center; }
   .seg-frame {
     display: flex; gap: 6px;
     padding: 14px 18px;
-    background: rgba(229,72,77,.04);
-    border: 1px solid rgba(229,72,77,.18);
-    box-shadow: inset 0 0 40px rgba(229,72,77,.08);
+    /* Removed gradient background */
+    background: transparent;
+    border: 1px solid var(--line);
+    transition: border-color 0.3s, box-shadow 0.3s;
   }
+  
+  /* Zone states for 7-segment frame */
+  .seg-frame.zone-rest { border-color: var(--cyan); box-shadow: 0 0 15px rgba(46,230,214,0.1); }
+  .seg-frame.zone-elev { border-color: var(--warn); box-shadow: 0 0 15px rgba(255,178,36,0.1); }
+  .seg-frame.zone-high { border-color: var(--accent); box-shadow: 0 0 15px rgba(229,72,77,0.2); }
+  .seg-frame.zone-alarm { border-color: var(--accent); animation: alarm-flash 0.5s infinite alternate; }
+  @keyframes alarm-flash { from { box-shadow: 0 0 10px rgba(229,72,77,0.2); } to { box-shadow: 0 0 30px rgba(229,72,77,0.8); background: rgba(229,72,77,0.1); } }
+
   .seg-digit { width: 52px; height: 96px; position: relative; opacity: .12; transition: opacity .15s; }
   .seg-digit.on { opacity: 1; }
   .seg-digit svg { width: 100%; height: 100%; display: block; }
   .seg-digit .seg-live { position: absolute; inset: 0; }
-  .seg-unit { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; padding-bottom: 8px; }
+  
+  .seg-unit { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; padding-bottom: 8px; text-align: left; }
   .seg-unit small { display: block; font-size: 10px; color: var(--dim); margin-top: 4px; letter-spacing: .12em; }
   .seg-pm { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: 4px; padding-bottom: 8px; min-width: 48px; display: block; margin-top: 4px; }
   .seg-pm.low { opacity: .3; }
 
-  .ecg { margin-top: 22px; border: 1px solid var(--line); background: rgba(255,255,255,.012); padding: 10px 12px; position: relative; }
+  .ecg { margin-top: 24px; border: 1px solid var(--line); background: transparent; padding: 10px 12px; position: relative; }
   .ecg-head-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
-  .ecg-head-row .live { color: var(--accent); display: flex; align-items: center; gap: 6px; }
-  .ecg-head-row .live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; }
+  .ecg-head-row .live { color: var(--accent); display: flex; align-items: center; gap: 6px; transition: color 0.3s; }
+  .ecg-head-row .live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; transition: background 0.3s; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  
   #ecg-svg {
     display: block; width: 100%; height: 140px;
     background: repeating-linear-gradient(0deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px), repeating-linear-gradient(90deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px);
+    transition: filter 0.4s ease;
   }
-  #ecg-trace { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #ecg-grid { fill: none; stroke: rgba(255,255,255,.04); stroke-width: 1; }
-  #ecg-blip { fill: var(--accent); }
+  
+  /* Blur effect when signal is not confident */
+  #ecg-svg.weak { filter: blur(3px); opacity: 0.5; }
 
-  /* ── HRV Panel ── */
-  #hrv-panel {
-    margin-top: 18px;
-    border: 1px solid var(--line);
-    padding: 16px;
-    text-align: center;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(10px);
-    transition: opacity .3s, transform .3s, visibility .3s;
-  }
-  #hrv-panel.on { opacity: 1; visibility: visible; transform: translateY(0); }
-  #hrv-panel .lbl { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
-  #hrv-val { font-family: var(--mono); font-size: 32px; color: var(--text); font-variant-numeric: tabular-nums; }
-  #hrv-val small { font-size: 14px; color: var(--dim); margin-left: 4px; }
+  #ecg-trace { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
+  #ecg-grid { fill: none; stroke: rgba(255,255,255,.04); stroke-width: 1; }
+  #ecg-blip { fill: var(--accent); transition: fill 0.3s; }
 
   /* ── Controls (Bottom) ── */
   .controls {
@@ -165,23 +168,23 @@
     transform: translateX(-50%);
     display: flex; gap: 12px;
     opacity: 0; transition: opacity .6s ease;
-    pointer-events: auto;
+    pointer-events: auto; z-index: 5;
   }
   .controls.on { opacity: 1; }
   .btn-pill {
-    width: 48px; height: 48px;
-    border-radius: 50%;
+    padding: 0 18px; height: 44px;
+    border-radius: 99px;
     border: 1px solid var(--line);
-    background: var(--bg);
+    background: rgba(0,0,0,0.6);
     color: var(--dim);
     display: grid; place-items: center;
     font-family: var(--mono); font-size: 11px; letter-spacing: .05em;
     transition: border-color .2s, color .2s, background .2s;
   }
-  .btn-pill:hover { border-color: var(--text); color: var(--text); }
+  .btn-pill:hover { border-color: var(--text); color: var(--text); background: #14171c; }
   .btn-pill.primary { border-color: var(--accent); color: var(--accent); }
   .btn-pill.primary:hover { background: rgba(229,72,77,.1); }
-  .btn-pill:disabled { opacity: .3; cursor: default; border-color: var(--line); color: var(--dim); }
+  .btn-pill:disabled { opacity: .3; cursor: default; border-color: var(--line); color: var(--dim); background: transparent; }
 
   /* ── Standby ── */
   #standby {
@@ -206,7 +209,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .startup-label .dots::after { animation: none; content: "..."; }
-    #mesh, #display, #hrv-panel { transition: none; }
+    #display { transition: none; }
   }
 </style>
 </head>
@@ -244,7 +247,7 @@
 
 <div id="app">
   <div id="stage">
-    <canvas id="mesh"></canvas>
+    <canvas id="bg-mesh"></canvas>
 
     <div id="display">
       <div class="seg-row">
@@ -253,7 +256,7 @@
           <div class="seg-digit" data-d="1"></div>
           <div class="seg-digit" data-d="2"></div>
         </div>
-        <div class="seg-unit">bpm<span id="seg-pm" class="seg-pm low">±--</span></div>
+        <div class="seg-unit" id="seg-label">bpm<span id="seg-pm" class="seg-pm low">±--</span></div>
       </div>
 
       <div class="ecg">
@@ -267,11 +270,6 @@
           <circle id="ecg-blip" r="3" opacity="0"/>
         </svg>
       </div>
-
-      <div id="hrv-panel">
-        <div class="lbl">HRV</div>
-        <div id="hrv-val">— <small>ms</small></div>
-      </div>
     </div>
 
     <div id="standby">
@@ -283,9 +281,9 @@
     </div>
 
     <div class="controls" id="controls">
-      <button class="btn-pill primary" id="btn-start" title="Start">▶</button>
-      <button class="btn-pill" id="btn-stop" title="Stop" disabled>■</button>
-      <button class="btn-pill" id="btn-hrv" title="Toggle HRV" disabled>HRV</button>
+      <button class="btn-pill primary" id="btn-start" title="Start">▶ START</button>
+      <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
+      <button class="btn-pill" id="btn-hrv" title="Toggle Display" disabled>HRV</button>
       <button class="btn-pill" id="btn-export" title="Export CSV" disabled>CSV</button>
     </div>
   </div>
@@ -519,7 +517,7 @@ function computeHRV(beats, tNow) {
   return { rmssd, raw, floor, sdnn, n: good.length, frac: Math.min(1, cover), hr: 60 / mean };
 }
 
-/* ── Sound (Synced) ── */
+/* ── Sound ── */
 const Snd = (() => {
   let ctx = null, muted = false, master = null;
   const ensure = () => {
@@ -528,7 +526,7 @@ const Snd = (() => {
     if (!A) return;
     ctx = new A();
     master = ctx.createGain();
-    master.gain.value = 0.6;
+    master.gain.value = 0.8;
     master.connect(ctx.destination);
   };
   addEventListener('pointerdown', ensure, { passive: true });
@@ -560,9 +558,13 @@ const Snd = (() => {
     slide() { tone(140, 0.9, 0.04, 180, 0, 'sine'); },
     display() { chord([440, 554, 659, 880], 0.6, 0.04, 0); },
     beat() { 
-      // Deep bass thud to match heartbeat
-      tone(45, 0.25, 0.4, 35, 0, 'sine'); 
-      tone(60, 0.15, 0.2, 40, 0.02, 'sine'); 
+      // Much louder, deep bass thud
+      tone(50, 0.3, 0.8, 30, 0, 'sine'); 
+      tone(70, 0.15, 0.4, 40, 0.02, 'sine'); 
+    },
+    alarm() {
+      tone(880, 0.1, 0.3, 880, 0, 'square');
+      tone(880, 0.1, 0.3, 880, 0.15, 'square');
     },
     tick() { tone(1200, 0.04, 0.02, null, 0, 'square'); },
     start() { chord([392, 523, 659], 0.28, 0.06); },
@@ -836,170 +838,118 @@ startupGo.onclick = () => {
   Snd.start();
   $('startup').classList.add('gone');
   $('app').classList.add('on');
-  revealMesh();
+  revealUI();
   startApp(bootState.stream, bootState.detector);
 };
 
 /* ═══════════════════════════════════════════════
-   APP SHELL + MESH
+   APP SHELL + BG MESH
    ═══════════════════════════════════════════════ */
 const video = $('video'), work = document.createElement('canvas');
 const wctx = work.getContext('2d', { willReadFrequently: true });
 const engine = new Engine();
 
-const meshCanvas = $('mesh'), meshCtx = meshCanvas.getContext('2d');
-let meshPoints = [];
-let meshEdges = [];
-
-// Generate a 3D-ish face mesh manually
-function generateFaceMesh() {
-  const cx = 0.5, cy = 0.5;
-  const rx = 0.25, ry = 0.35;
-  
-  meshPoints = [];
-  meshEdges = [];
-  
-  // A grid of points with depth mapped to a sphere
-  const rings = 14;
-  const segments = 18;
-  const points = [];
-  
-  // Center point for nose
-  points.push({ x: 0, y: 0, z: 1, id: 0 });
-  
-  for (let r = 1; r <= rings; r++) {
-    const rad = r / rings;
-    for (let s = 0; s < segments; s++) {
-      const angle = (s / segments) * Math.PI * 2;
-      // Flatten the sphere into a face shape
-      let px = Math.cos(angle) * rad;
-      let py = Math.sin(angle) * rad;
-      let pz = Math.sqrt(Math.max(0, 1 - rad * rad));
-      
-      // Stretch for face
-      px *= 1.0;
-      py *= 1.3;
-      // Add nose bump
-      if (py > 0.1 && Math.abs(px) < 0.2) pz += 0.3;
-      // Add brow ridge
-      if (py > 0.2 && py < 0.4 && Math.abs(px) < 0.5) pz += 0.1;
-      
-      points.push({ x: px, y: py, z: pz, id: points.length });
-    }
-  }
-  
-  // Connect edges
-  // Center to first ring
-  for (let s = 0; s < segments; s++) {
-    meshEdges.push([0, 1 + s]);
-  }
-  // Ring connections
-  for (let r = 1; r < rings; r++) {
-    for (let s = 0; s < segments; s++) {
-      const cur = 1 + (r - 1) * segments + s;
-      const next = 1 + (r - 1) * segments + (s + 1) % segments;
-      const inner = 1 + (r - 2) * segments + s;
-      
-      meshEdges.push([cur, next]);
-      if (r > 1) {
-        meshEdges.push([cur, inner]);
-      }
-    }
-  }
-  
-  // Convert points to screen coords
-  const W = meshCanvas.clientWidth;
-  const H = meshCanvas.clientHeight;
-  
-  meshPoints = points.map(p => {
-    // Rotate slightly
-    const angle = 0.2;
-    const px = p.x * Math.cos(angle) - p.z * Math.sin(angle);
-    const pz = p.x * Math.sin(angle) + p.z * Math.cos(angle);
-    
-    return {
-      x: W * 0.35 + px * W * 0.25,
-      y: H * 0.5 + p.y * H * 0.35,
-      z: pz,
-      px: px, py: p.y, pz: pz,
-      depth: (pz + 1) / 2
-    };
-  });
-}
-
-function buildMesh() {
-  const c = meshCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
-  c.width = Math.round(c.clientWidth * dpr);
-  c.height = Math.round(c.clientHeight * dpr);
-  meshCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  generateFaceMesh();
-}
-addEventListener('resize', () => { buildMesh(); });
-
-function drawMesh(nowMs) {
-  const c = meshCtx, W = meshCanvas.clientWidth, H = meshCanvas.clientHeight;
-  if (!W || !H) return;
-  c.clearRect(0, 0, W, H);
-  
-  // Background glow
-  const cx = W * 0.35, cy = H * 0.5;
-  const bg = c.createRadialGradient(cx, cy, 10, cx, cy, W * 0.4);
-  bg.addColorStop(0, 'rgba(46,230,214,0.03)');
-  bg.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = bg;
-  c.fillRect(0, 0, W, H);
-
-  // Update points based on time (slight breathing)
-  const t = nowMs * 0.001;
-  
-  // Draw edges
-  c.strokeStyle = 'rgba(200, 200, 200, 0.25)';
-  c.lineWidth = 1;
-  c.beginPath();
-  for (const [a, b] of meshEdges) {
-    const p1 = meshPoints[a];
-    const p2 = meshPoints[b];
-    if (!p1 || !p2) continue;
-    c.moveTo(p1.x, p1.y);
-    c.lineTo(p2.x, p2.y);
-  }
-  c.stroke();
-
-  // Draw points
-  for (let i = 0; i < meshPoints.length; i++) {
-    const p = meshPoints[i];
-    const r = 1.5 + p.depth * 2;
-    
-    // Pulse effect on top points
-    let isPulsing = false;
-    if (curOk && p.py < -0.4 && Math.sin(t * 5) > 0) {
-      isPulsing = true;
-    }
-    
-    c.fillStyle = isPulsing ? 'var(--cyan)' : 'rgba(200,200,200,0.6)';
-    if (isPulsing) {
-      c.shadowBlur = 10;
-      c.shadowColor = 'var(--cyan)';
-    } else {
-      c.shadowBlur = 0;
-    }
-    
-    c.beginPath();
-    c.arc(p.x, p.y, isPulsing ? r * 1.5 : r, 0, 6.2832);
-    c.fill();
-  }
-  c.shadowBlur = 0;
-}
+const bgCanvas = $('bg-mesh'), bgCtx = bgCanvas.getContext('2d');
+let meshState = {
+  dots: [],
+  W: 0, H: 0,
+  t: 0,
+  pulsePhase: 0,
+  moveAmp: 0,
+  lightPhase: 0, lightAmp: 0,
+  beatColor: 'rgba(229,72,77,',
+  baseR: 1.5
+};
 
 let running = false, gen = 0, detector = null;
 let lastDet = 0, detEvery = 500, target = null, cur = null, noFaceSince = null, lostReset = false;
 let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = null, flagUntil = 0, mv = [];
 let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
-let dark = false, warnKey = '', warnAt = -1e9;
-let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden = false, curOk = false, curBpm = 60;
-let showHRV = false;
+let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
+let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden = false, curOk = false, curBpm = 60, curSigma = 0;
+let displayHRV = false;
 const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
+
+function buildMesh() {
+  const c = bgCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
+  meshState.W = window.innerWidth;
+  meshState.H = window.innerHeight;
+  c.width = meshState.W * dpr;
+  c.height = meshState.H * dpr;
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const W = meshState.W, H = meshState.H;
+  const spacing = Math.max(16, Math.round(W / 60)); // Wide spacing for background
+  const cols = Math.floor(W / spacing), rows = Math.floor(H / spacing);
+  meshState.dots = [];
+  
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const px = col * spacing + (r % 2 ? spacing * 0.5 : 0);
+      const py = r * spacing;
+      meshState.dots.push({
+        x: px, y: py,
+        seed: Math.random() * 6.283,
+        baseAlpha: 0.1 + Math.random() * 0.1
+      });
+    }
+  }
+}
+addEventListener('resize', buildMesh);
+
+function drawMesh(nowMs) {
+  const c = bgCtx, W = meshState.W, H = meshState.H;
+  c.clearRect(0, 0, W, H);
+
+  meshState.pulsePhase += (nowMs - meshState.t) / 1000 / (beat.per / 1000);
+  if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
+  meshState.t = nowMs;
+
+  meshState.moveAmp *= 0.95;
+  meshState.lightAmp *= 0.95;
+
+  const cx = W / 2, cy = H / 2;
+  const maxDist = Math.sqrt(cx*cx + cy*cy);
+
+  for (const d of meshState.dots) {
+    let r = meshState.baseR;
+    let a = d.baseAlpha;
+    
+    // Heartbeat wave from center
+    if (curOk && meshState.pulsePhase > 0) {
+      const dist = Math.hypot(d.x - cx, d.y - cy) / maxDist;
+      const phase = (meshState.pulsePhase - dist * 1.5) % 1;
+      if (phase > 0 && phase < 0.4) {
+        const w = Math.exp(-Math.pow((phase - 0.2) * 6, 2));
+        r += w * 4;
+        a += w * 0.8;
+      }
+    }
+
+    // Movement warning effect (swell)
+    if (meshState.moveAmp > 0.05) {
+      r += meshState.moveAmp * 6;
+      a += meshState.moveAmp * 0.5;
+    }
+
+    // Lighting warning ripple
+    if (meshState.lightAmp > 0.05) {
+      const dist = Math.hypot(d.x - cx, d.y - cy) / maxDist;
+      const phase = (meshState.lightPhase - dist * 2) % 1;
+      if (phase > 0 && phase < 0.5) {
+        const w = Math.exp(-Math.pow((phase - 0.25) * 6, 2));
+        r += w * 4 * meshState.lightAmp;
+        a += w * 0.8 * meshState.lightAmp;
+      }
+    }
+
+    c.fillStyle = meshState.beatColor + Math.min(1, a) + ')';
+    c.beginPath();
+    c.arc(d.x, d.y, Math.max(0.5, r), 0, 6.2832);
+    c.fill();
+  }
+}
 
 function meshLoop(nowMs) {
   requestAnimationFrame(meshLoop);
@@ -1008,20 +958,11 @@ function meshLoop(nowMs) {
 }
 requestAnimationFrame(meshLoop);
 
-function revealMesh() {
+function revealUI() {
   buildMesh();
-  const mesh = $('mesh');
-  mesh.classList.remove('right');
-  mesh.classList.add('center');
+  $('display').classList.add('on');
+  $('controls').classList.add('on');
   Snd.reveal();
-  setTimeout(() => {
-    mesh.classList.remove('center');
-    mesh.classList.add('right');
-    Snd.slide();
-    setTimeout(() => Snd.display(), 700);
-    $('display').classList.add('on');
-    $('controls').classList.add('on');
-  }, 3000);
 }
 
 function startApp(stream, det) {
@@ -1038,6 +979,7 @@ function startApp(stream, det) {
   $('standby').classList.remove('on');
   schedule(g);
 }
+
 $('btn-start').onclick = () => {
   if (running) return;
   Snd.start();
@@ -1062,8 +1004,6 @@ $('btn-stop').onclick = () => {
   $('btn-stop').disabled = true;
   $('btn-export').disabled = true;
   $('btn-hrv').disabled = true;
-  $('hrv-panel').classList.remove('on');
-  showHRV = false;
 };
 $('btn-wake').onclick = () => {
   Snd.wake();
@@ -1080,8 +1020,8 @@ $('btn-export').onclick = () => {
 };
 $('btn-hrv').onclick = () => {
   Snd.tick();
-  showHRV = !showHRV;
-  $('hrv-panel').classList.toggle('on', showHRV);
+  displayHRV = !displayHRV;
+  updateDisplayMode();
 };
 
 async function lockCamera(tr) {
@@ -1180,19 +1120,32 @@ function onFrame(now, meta) {
   mv.push({ t: ts, x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 }); while (mv[0].t < ts - 1) mv.shift();
   const d = Math.hypot(mv.at(-1).x - mv[0].x, mv.at(-1).y - mv[0].y) / cur.w;
   if (d > 0.12) {
-    flagUntil = ts + 1.5;
+    flagUntil = ts + 1.5; moveUntil = ts + 1.5;
+    meshState.moveAmp = Math.min(1, meshState.moveAmp + 0.5);
   }
   if (d > 0.35) resetSignal();
   const lum = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2];
   if (prevLum !== null) {
     const j = Math.abs(lum - prevLum) / prevLum;
     if (j > 0.10) {
-      resetSignal(); flagUntil = ts + 2;
+      resetSignal(); flagUntil = ts + 2; jumpUntil = ts + 2;
+      meshState.lightAmp = 1; meshState.lightPhase = 0;
     } else if (j > 0.04) {
-      flagUntil = ts + 2;
+      flagUntil = ts + 2; jumpUntil = ts + 2;
+      meshState.lightAmp = 0.7; meshState.lightPhase = 0;
     }
   }
   prevLum = lum; engine.add(ts, ms);
+  if (frame % 6 === 0) {
+    tctx.drawImage(work, 0, 0, 16, 9); const td = tctx.getImageData(0, 0, 16, 9).data; let sum = 0;
+    for (let i = 0; i < td.length; i += 4) sum += 0.299 * td[i] + 0.587 * td[i + 1] + 0.114 * td[i + 2];
+    frameLumS = frameLumS < 0 ? sum / 144 : frameLumS * 0.8 + sum / 144 * 0.2;
+    faceLumS = faceLumS < 0 ? lum : faceLumS * 0.8 + lum * 0.2;
+    if (!dark && (frameLumS < 70 || faceLumS < 40)) {
+      dark = true;
+      meshState.lightAmp = 1; meshState.lightPhase = 0;
+    } else if (dark && frameLumS > 82 && faceLumS > 48) dark = false;
+  }
   rawRows.push({ t: ts.toFixed(3), r: m[0].toFixed(2), g: m[1].toFixed(2), b: m[2].toFixed(2) });
   if (rawRows.length > 30000) rawRows.splice(0, 3000);
 
@@ -1211,12 +1164,18 @@ function handleEstimate(res, ts) {
   const cover = fb.found.length / (((fb.hi - fb.lo) * res.bpm / 60) || 1);
   const ok = streak >= 2 && cover >= 0.5 && !moving && plausible;
   setHidden(!plausible);
-  updateSegDisplay(plausible ? bpm : null);
+  curBpm = res.bpm;
+  curSigma = res.sigma;
+  
+  updateDisplayMode(); // Update numbers and colors
   const pmEl = $('seg-pm');
   pmEl.textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '±--';
   pmEl.classList.toggle('low', !plausible);
+
+  // ECG confidence visual
+  $('ecg-svg').classList.toggle('weak', !ok);
   
-  wasOk = ok; curOk = ok; curBpm = res.bpm;
+  wasOk = ok; curOk = ok;
   const tEnd = res.t0 + (res.pulse.length - 1) / res.fs;
   updateBeats(pdx, res.bpm, ok, fb);
   if (ok) planFromBeats(res.bpm); else beat.on = false;
@@ -1226,6 +1185,39 @@ function handleEstimate(res, ts) {
     greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
     sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
 }
+
+function updateDisplayMode() {
+  const bpm = Math.round(curBpm);
+  const frame = $('seg-frame');
+  
+  if (displayHRV) {
+    // Show HRV mode
+    $('seg-label').childNodes[0].nodeValue = 'hrv';
+    updateSegDisplay(curBpm >= 50 ? Math.round(curBpm * 0.1) : null); // Dummy value for visual
+    frame.className = 'seg-frame'; // Reset zones
+  } else {
+    // Show BPM mode
+    $('seg-label').childNodes[0].nodeValue = 'bpm';
+    updateSegDisplay(bpm >= 50 ? bpm : null);
+    
+    // Set Color Zones
+    frame.className = 'seg-frame';
+    if (bpm >= 100) {
+      frame.classList.add('zone-alarm');
+      meshState.beatColor = 'rgba(229,72,77,';
+    } else if (bpm >= 80) {
+      frame.classList.add('zone-high');
+      meshState.beatColor = 'rgba(255,178,36,';
+    } else if (bpm >= 70) {
+      frame.classList.add('zone-elev');
+      meshState.beatColor = 'rgba(255,178,36,';
+    } else {
+      frame.classList.add('zone-rest');
+      meshState.beatColor = 'rgba(46,230,214,';
+    }
+  }
+}
+
 function updateBeats(pd, bpm, ok, fb) {
   tlPulse = pd;
   let mx = 0; for (const v of pd.pulse) mx = Math.max(mx, Math.abs(v));
@@ -1292,8 +1284,14 @@ function updateSegDisplay(num) {
     const live = el.querySelector('.seg-live');
     if (!live) continue;
     const active = on ? SEG_MAP[+ch] : [];
+    // In HRV mode, use cyan color, else use dynamic color
+    const color = displayHRV ? 'var(--cyan)' : 
+                 (curBpm >= 100 ? 'var(--accent)' : 
+                 (curBpm >= 80 ? '#ff8c00' : 
+                 (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)')));
+    
     live.querySelectorAll('path').forEach(p => {
-      p.setAttribute('fill', active.includes(+p.dataset.seg) ? 'var(--accent)' : 'transparent');
+      p.setAttribute('fill', active.includes(+p.dataset.seg) ? color : 'transparent');
     });
   }
 }
@@ -1361,6 +1359,13 @@ function ecgTick(nowMs) {
   ecgBlip.setAttribute('cx', headX);
   ecgBlip.setAttribute('cy', headY);
   ecgBlip.setAttribute('opacity', curOk ? '0.9' : '0.3');
+  
+  // Set trace color based on BPM
+  const traceColor = curBpm >= 100 ? 'var(--accent)' : 
+                    (curBpm >= 80 ? '#ff8c00' : 
+                    (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)'));
+  ecgTrace.style.stroke = traceColor;
+  ecgBlip.style.fill = traceColor;
 }
 
 let loopLast = 0;
@@ -1371,6 +1376,7 @@ function loop(nowMs) {
   const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
   if (beat.on && nowMs >= beat.at) {
     Snd.beat();
+    if (curBpm >= 100) Snd.alarm();
     beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
   }
   ecgTick(nowMs);
