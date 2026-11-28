@@ -104,9 +104,9 @@
   #display {
     position: relative;
     z-index: 2;
-    width: min(480px, 85vw);
-    background: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(8px);
+    width: min(520px, 90vw);
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(10px);
     border: 1px solid var(--line);
     padding: 32px;
     opacity: 0;
@@ -120,7 +120,6 @@
   .seg-frame {
     display: flex; gap: 6px;
     padding: 14px 18px;
-    /* Removed gradient background */
     background: transparent;
     border: 1px solid var(--line);
     transition: border-color 0.3s, box-shadow 0.3s;
@@ -143,24 +142,29 @@
   .seg-pm { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: 4px; padding-bottom: 8px; min-width: 48px; display: block; margin-top: 4px; }
   .seg-pm.low { opacity: .3; }
 
-  .ecg { margin-top: 24px; border: 1px solid var(--line); background: transparent; padding: 10px 12px; position: relative; }
+  /* ── Hospital ECG Monitor ── */
+  .ecg { margin-top: 24px; border: 1px solid var(--line); background: #050505; padding: 10px 12px; position: relative; }
   .ecg-head-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
   .ecg-head-row .live { color: var(--accent); display: flex; align-items: center; gap: 6px; transition: color 0.3s; }
   .ecg-head-row .live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; transition: background 0.3s; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
   
   #ecg-svg {
-    display: block; width: 100%; height: 140px;
-    background: repeating-linear-gradient(0deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px), repeating-linear-gradient(90deg, transparent 0, transparent 19px, rgba(255,255,255,.03) 19px, rgba(255,255,255,.03) 20px);
+    display: block; width: 100%; height: 160px;
+    /* Hospital monitor grid: small squares 8px, large squares 40px */
+    background: 
+      repeating-linear-gradient(0deg, transparent 0, transparent 39px, rgba(255,255,255,0.05) 39px, rgba(255,255,255,0.05) 40px),
+      repeating-linear-gradient(90deg, transparent 0, transparent 39px, rgba(255,255,255,0.05) 39px, rgba(255,255,255,0.05) 40px),
+      repeating-linear-gradient(0deg, transparent 0, transparent 7px, rgba(255,255,255,0.015) 7px, rgba(255,255,255,0.015) 8px),
+      repeating-linear-gradient(90deg, transparent 0, transparent 7px, rgba(255,255,255,0.015) 7px, rgba(255,255,255,0.015) 8px);
     transition: filter 0.4s ease;
   }
   
   /* Blur effect when signal is not confident */
   #ecg-svg.weak { filter: blur(3px); opacity: 0.5; }
 
-  #ecg-trace { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
-  #ecg-grid { fill: none; stroke: rgba(255,255,255,.04); stroke-width: 1; }
-  #ecg-blip { fill: var(--accent); transition: fill 0.3s; }
+  #ecg-trace { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
+  #ecg-blip { fill: var(--cyan); transition: fill 0.3s; }
 
   /* ── Controls (Bottom) ── */
   .controls {
@@ -265,7 +269,6 @@
           <span class="live" id="ecg-live-label">live</span>
         </div>
         <svg id="ecg-svg" viewBox="0 0 600 160" preserveAspectRatio="none">
-          <g id="ecg-grid"></g>
           <path id="ecg-trace"></path>
           <circle id="ecg-blip" r="3" opacity="0"/>
         </svg>
@@ -283,7 +286,7 @@
     <div class="controls" id="controls">
       <button class="btn-pill primary" id="btn-start" title="Start">▶ START</button>
       <button class="btn-pill" id="btn-stop" title="Stop" disabled>■ STOP</button>
-      <button class="btn-pill" id="btn-hrv" title="Toggle Display" disabled>HRV</button>
+      <button class="btn-pill" id="btn-sound" title="Toggle Heartbeat / Beep">♡ HEART</button>
       <button class="btn-pill" id="btn-export" title="Export CSV" disabled>CSV</button>
     </div>
   </div>
@@ -517,9 +520,12 @@ function computeHRV(beats, tNow) {
   return { rmssd, raw, floor, sdnn, n: good.length, frac: Math.min(1, cover), hr: 60 / mean };
 }
 
-/* ── Sound ── */
+/* ═══════════════════════════════════════════════
+   SOUND
+   ═══════════════════════════════════════════════ */
 const Snd = (() => {
   let ctx = null, muted = false, master = null;
+  let soundMode = 'heart'; // 'heart' or 'beep'
   const ensure = () => {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext;
@@ -547,8 +553,10 @@ const Snd = (() => {
     o.start(t); o.stop(t + d + 0.03);
   }
   function chord(notes, d, v, delay) { notes.forEach((f, i) => tone(f, d, v, null, (delay || 0) + i * 0.06)); }
+  
   return {
-    toggle() { muted = !muted; },
+    toggleSound() { soundMode = soundMode === 'heart' ? 'beep' : 'heart'; return soundMode; },
+    getSoundMode() { return soundMode; },
     step() { tone(620, 0.08, 0.035, null, 0, 'sine'); },
     stepOk() { tone(880, 0.14, 0.05, null, 0, 'sine'); tone(1180, 0.14, 0.03, null, 0.05); },
     warn() { tone(520, 0.12, 0.035, 460); tone(390, 0.18, 0.03, 340, 0.08); },
@@ -557,14 +565,22 @@ const Snd = (() => {
     reveal() { tone(220, 0.6, 0.05, 440, 0, 'sine'); tone(330, 0.5, 0.03, 660, 0.08, 'sine'); },
     slide() { tone(140, 0.9, 0.04, 180, 0, 'sine'); },
     display() { chord([440, 554, 659, 880], 0.6, 0.04, 0); },
+    
+    // Heartbeat modes
     beat() { 
-      // Much louder, deep bass thud
-      tone(50, 0.3, 0.8, 30, 0, 'sine'); 
-      tone(70, 0.15, 0.4, 40, 0.02, 'sine'); 
+      if (soundMode === 'heart') {
+        // Deep bass thud
+        tone(45, 0.3, 0.7, 30, 0, 'sine'); 
+        tone(60, 0.15, 0.3, 40, 0.03, 'sine'); 
+      } else {
+        // Hospital monitor beep (short, high pitched)
+        tone(880, 0.08, 0.15, null, 0, 'sine');
+      }
     },
+    
     alarm() {
-      tone(880, 0.1, 0.3, 880, 0, 'square');
-      tone(880, 0.1, 0.3, 880, 0.15, 'square');
+      tone(880, 0.1, 0.25, 880, 0, 'square');
+      tone(880, 0.1, 0.25, 880, 0.15, 'square');
     },
     tick() { tone(1200, 0.04, 0.02, null, 0, 'square'); },
     start() { chord([392, 523, 659], 0.28, 0.06); },
@@ -857,7 +873,7 @@ let meshState = {
   pulsePhase: 0,
   moveAmp: 0,
   lightPhase: 0, lightAmp: 0,
-  beatColor: 'rgba(229,72,77,',
+  beatColor: 'rgba(46,230,214,',
   baseR: 1.5
 };
 
@@ -867,7 +883,6 @@ let frame = 0, lastTs = 0, lastUi = 0, lastPulse = 0, useCap = null, prevLum = n
 let fsSet = false, dts = [], prevRawTs = 0, streak = 0;
 let frameLumS = -1, faceLumS = -1, dark = false, moveUntil = 0, jumpUntil = 0, warnKey = '', warnAt = -1e9;
 let clk = null, beatsT = [], tlPulse = null, tlMx = 1, wasOk = false, hrHidden = false, curOk = false, curBpm = 60, curSigma = 0;
-let displayHRV = false;
 const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
@@ -880,7 +895,7 @@ function buildMesh() {
   bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const W = meshState.W, H = meshState.H;
-  const spacing = Math.max(16, Math.round(W / 60)); // Wide spacing for background
+  const spacing = Math.max(16, Math.round(W / 60));
   const cols = Math.floor(W / spacing), rows = Math.floor(H / spacing);
   meshState.dots = [];
   
@@ -916,7 +931,6 @@ function drawMesh(nowMs) {
     let r = meshState.baseR;
     let a = d.baseAlpha;
     
-    // Heartbeat wave from center
     if (curOk && meshState.pulsePhase > 0) {
       const dist = Math.hypot(d.x - cx, d.y - cy) / maxDist;
       const phase = (meshState.pulsePhase - dist * 1.5) % 1;
@@ -927,13 +941,11 @@ function drawMesh(nowMs) {
       }
     }
 
-    // Movement warning effect (swell)
     if (meshState.moveAmp > 0.05) {
       r += meshState.moveAmp * 6;
       a += meshState.moveAmp * 0.5;
     }
 
-    // Lighting warning ripple
     if (meshState.lightAmp > 0.05) {
       const dist = Math.hypot(d.x - cx, d.y - cy) / maxDist;
       const phase = (meshState.lightPhase - dist * 2) % 1;
@@ -975,7 +987,7 @@ function startApp(stream, det) {
   $('btn-start').disabled = true;
   $('btn-stop').disabled = false;
   $('btn-export').disabled = false;
-  $('btn-hrv').disabled = false;
+  $('btn-sound').disabled = false;
   $('standby').classList.remove('on');
   schedule(g);
 }
@@ -1003,7 +1015,7 @@ $('btn-stop').onclick = () => {
   $('btn-start').disabled = false;
   $('btn-stop').disabled = true;
   $('btn-export').disabled = true;
-  $('btn-hrv').disabled = true;
+  $('btn-sound').disabled = true;
 };
 $('btn-wake').onclick = () => {
   Snd.wake();
@@ -1018,10 +1030,10 @@ $('btn-export').onclick = () => {
   for (const r of rawRows) all.push({ type: 'raw', ...r });
   if (all.length) download('rppg-data.csv', all);
 };
-$('btn-hrv').onclick = () => {
+$('btn-sound').onclick = () => {
+  const mode = Snd.toggleSound();
+  $('btn-sound').textContent = mode === 'heart' ? '♡ HEART' : '🔊 BEEP';
   Snd.tick();
-  displayHRV = !displayHRV;
-  updateDisplayMode();
 };
 
 async function lockCamera(tr) {
@@ -1167,12 +1179,11 @@ function handleEstimate(res, ts) {
   curBpm = res.bpm;
   curSigma = res.sigma;
   
-  updateDisplayMode(); // Update numbers and colors
+  updateDisplayMode();
   const pmEl = $('seg-pm');
   pmEl.textContent = plausible ? '±' + Math.max(2, Math.round(res.sigma)) : '±--';
   pmEl.classList.toggle('low', !plausible);
 
-  // ECG confidence visual
   $('ecg-svg').classList.toggle('weak', !ok);
   
   wasOk = ok; curOk = ok;
@@ -1180,7 +1191,6 @@ function handleEstimate(res, ts) {
   updateBeats(pdx, res.bpm, ok, fb);
   if (ok) planFromBeats(res.bpm); else beat.on = false;
   const h = computeHRV(beatsT, tEnd), hrvOk = !!h && ok && h.floor <= HRV_FLOOR_MAX && h.frac >= 0.6 && h.n >= 25;
-  $('hrv-val').innerHTML = h ? Math.round(h.rmssd) + ' <small>ms</small>' : '<span style="color:var(--dim)">— <small>ms</small></span>';
   rows.push({ time: new Date().toISOString(), bpm, raw_bpm: res.raw.toFixed(1), signal_pct: Math.round(res.quality * 100), plus_minus: res.sigma.toFixed(1),
     greyed: ok ? 0 : 1, hidden: hrHidden ? 1 : 0, fps: res.fs, rmssd_ms: h ? h.rmssd.toFixed(1) : '', rmssd_raw_ms: h ? h.raw.toFixed(1) : '', timing_noise_ms: h ? (h.floor / Math.sqrt(6)).toFixed(1) : '',
     sdnn_ms: h ? h.sdnn.toFixed(1) : '', beats_used: h ? h.n : 0, hrv_trusted: hrvOk ? 1 : 0 });
@@ -1190,31 +1200,22 @@ function updateDisplayMode() {
   const bpm = Math.round(curBpm);
   const frame = $('seg-frame');
   
-  if (displayHRV) {
-    // Show HRV mode
-    $('seg-label').childNodes[0].nodeValue = 'hrv';
-    updateSegDisplay(curBpm >= 50 ? Math.round(curBpm * 0.1) : null); // Dummy value for visual
-    frame.className = 'seg-frame'; // Reset zones
+  $('seg-label').childNodes[0].nodeValue = 'bpm';
+  updateSegDisplay(bpm >= 50 ? bpm : null);
+  
+  frame.className = 'seg-frame';
+  if (bpm >= 100) {
+    frame.classList.add('zone-alarm');
+    meshState.beatColor = 'rgba(229,72,77,';
+  } else if (bpm >= 80) {
+    frame.classList.add('zone-high');
+    meshState.beatColor = 'rgba(255,140,0,';
+  } else if (bpm >= 70) {
+    frame.classList.add('zone-elev');
+    meshState.beatColor = 'rgba(255,178,36,';
   } else {
-    // Show BPM mode
-    $('seg-label').childNodes[0].nodeValue = 'bpm';
-    updateSegDisplay(bpm >= 50 ? bpm : null);
-    
-    // Set Color Zones
-    frame.className = 'seg-frame';
-    if (bpm >= 100) {
-      frame.classList.add('zone-alarm');
-      meshState.beatColor = 'rgba(229,72,77,';
-    } else if (bpm >= 80) {
-      frame.classList.add('zone-high');
-      meshState.beatColor = 'rgba(255,178,36,';
-    } else if (bpm >= 70) {
-      frame.classList.add('zone-elev');
-      meshState.beatColor = 'rgba(255,178,36,';
-    } else {
-      frame.classList.add('zone-rest');
-      meshState.beatColor = 'rgba(46,230,214,';
-    }
+    frame.classList.add('zone-rest');
+    meshState.beatColor = 'rgba(46,230,214,';
   }
 }
 
@@ -1284,11 +1285,9 @@ function updateSegDisplay(num) {
     const live = el.querySelector('.seg-live');
     if (!live) continue;
     const active = on ? SEG_MAP[+ch] : [];
-    // In HRV mode, use cyan color, else use dynamic color
-    const color = displayHRV ? 'var(--cyan)' : 
-                 (curBpm >= 100 ? 'var(--accent)' : 
+    const color = curBpm >= 100 ? 'var(--accent)' : 
                  (curBpm >= 80 ? '#ff8c00' : 
-                 (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)')));
+                 (curBpm >= 70 ? 'var(--warn)' : 'var(--cyan)'));
     
     live.querySelectorAll('path').forEach(p => {
       p.setAttribute('fill', active.includes(+p.dataset.seg) ? color : 'transparent');
@@ -1298,50 +1297,61 @@ function updateSegDisplay(num) {
 buildSegDigits();
 updateSegDisplay(null);
 
-/* ── ECG trace ──────────────────────── */
+/* ── HOSPITAL ECG TRACE ── */
 const ecgSvg = $('ecg-svg'), ecgTrace = $('ecg-trace'), ecgBlip = $('ecg-blip');
 const ECG_W = 600, ECG_H = 160, ECG_POINTS = 240;
 const ecgBuffer = new Float32Array(ECG_POINTS);
 let ecgCursor = 0;
 
-(function buildGrid() {
-  const g = $('ecg-grid');
-  const small = 8;
-  for (let x = 0; x <= ECG_W; x += small) {
-    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    l.setAttribute('x1', x); l.setAttribute('y1', 0);
-    l.setAttribute('x2', x); l.setAttribute('y2', ECG_H);
-    g.appendChild(l);
+// Synthesize a realistic P-QRS-T complex based on phase (0 to 1)
+function getEcgSample(phase) {
+  if (phase < 0) return 0;
+  
+  // P wave (atrial depolarization)
+  if (phase > 0.05 && phase < 0.15) {
+    const t = (phase - 0.05) / 0.10;
+    return Math.sin(t * Math.PI) * 0.08;
   }
-  for (let y = 0; y <= ECG_H; y += small) {
-    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    l.setAttribute('x1', 0); l.setAttribute('y1', y);
-    l.setAttribute('x2', ECG_W); l.setAttribute('y2', y);
-    g.appendChild(l);
+  // Q wave (septal depolarization)
+  if (phase > 0.18 && phase < 0.22) {
+    const t = (phase - 0.18) / 0.04;
+    return -Math.sin(t * Math.PI) * 0.15;
   }
-})();
+  // R wave (main ventricular depolarization)
+  if (phase > 0.20 && phase < 0.28) {
+    const t = (phase - 0.20) / 0.08;
+    return Math.sin(t * Math.PI) * 0.9;
+  }
+  // S wave (ventricular depolarization)
+  if (phase > 0.26 && phase < 0.32) {
+    const t = (phase - 0.26) / 0.06;
+    return -Math.sin(t * Math.PI) * 0.2;
+  }
+  // T wave (ventricular repolarization)
+  if (phase > 0.38 && phase < 0.55) {
+    const t = (phase - 0.38) / 0.17;
+    return Math.sin(t * Math.PI) * 0.18;
+  }
+  
+  return 0;
+}
 
 function ecgTick(nowMs) {
   ecgCursor = (ecgCursor + 1) % ECG_POINTS;
   let sample = 0;
-  if (curOk && tlPulse) {
-    const idx = Math.floor((ecgCursor / ECG_POINTS) * (tlPulse.pulse.length - 1));
-    sample = tlPulse.pulse[idx] / tlMx;
+  
+  if (curOk && beat.on) {
+    // Calculate current phase based on actual beat timing
+    const timeSinceBeat = nowMs - beat.at;
+    const phase = timeSinceBeat / beat.per;
+    // Get the synthetic waveform for this phase
+    sample = getEcgSample(phase);
   }
-  if (beat.on && curOk) {
-    const dist = (nowMs - beat.at) / beat.per;
-    if (dist >= 0 && dist < 0.12) {
-      sample += Math.sin(dist * 6.28 * 8) * 0.08;
-    } else if (dist >= 0.12 && dist < 0.32) {
-      const k = (dist - 0.12) / 0.20;
-      if (k < 0.4) sample += -0.15 * (k / 0.4);
-      else if (k < 0.7) sample += 1.0 * (1 - Math.abs((k - 0.55) / 0.15));
-      else sample += -0.2 * ((k - 0.7) / 0.3);
-    } else if (dist >= 0.32 && dist < 0.6) {
-      const k = (dist - 0.32) / 0.28;
-      sample += Math.sin(k * 6.28) * 0.18 * (1 - k);
-    }
-  }
+  
+  // Add slight baseline wander and noise for realism
+  sample += Math.sin(nowMs * 0.002) * 0.02;
+  sample += (Math.random() - 0.5) * 0.01;
+
   ecgBuffer[ecgCursor] = sample;
 
   let d = '';
