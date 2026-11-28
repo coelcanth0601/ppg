@@ -17,7 +17,6 @@
     --warn: #ffb224;
     --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --seg: 'Courier New', monospace;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -29,7 +28,7 @@
   button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; border: none; background: none; }
 
   /* ═══════════════════════════════════════════
-     STARTUP — full-screen, dramatic
+     STARTUP
      ═══════════════════════════════════════════ */
   #startup {
     position: fixed; inset: 0; z-index: 100;
@@ -176,11 +175,7 @@
   }
   .seg-digit.on { opacity: 1; }
   .seg-digit svg { width: 100%; height: 100%; display: block; }
-  .seg-digit path {
-    fill: var(--accent);
-    transition: fill .2s;
-  }
-  .seg-digit.path-ghost path { fill: #2a0a0c; opacity: 1; }
+  .seg-digit .seg-live { position: absolute; inset: 0; }
   .seg-unit {
     font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
     color: var(--dim); text-transform: uppercase; padding-bottom: 8px;
@@ -193,6 +188,8 @@
     font-family: var(--mono); font-size: 13px; color: var(--dim);
     margin-left: 4px; padding-bottom: 8px;
     min-width: 48px;
+    display: block;
+    margin-top: 4px;
   }
   .seg-pm.low { opacity: .3; }
 
@@ -228,7 +225,7 @@
   #ecg-grid { fill: none; stroke: rgba(255,255,255,.04); stroke-width: 1; }
   #ecg-blip { fill: var(--accent); }
 
-  /* ── status grid (warnings + HRV) ────────── */
+  /* ── status grid ────────────────────────── */
   .status-grid {
     margin-top: 18px;
     display: grid; grid-template-columns: 1fr 1fr;
@@ -252,9 +249,7 @@
   .status-cell .val small { font-size: 11px; color: var(--dim); margin-left: 4px; }
   #warn-val { font-size: 12px; color: var(--warn); line-height: 1.4; }
   #warn-val:empty::before { content: "none"; color: var(--ok); font-family: var(--mono); font-size: 11px; letter-spacing: .1em; }
-  #warn-val .w {
-    display: block; padding: 2px 0;
-  }
+  #warn-val .w { display: block; padding: 2px 0; }
   #warn-val .w::before { content: "▸ "; color: var(--warn); }
 
   /* ── controls ───────────────────────────── */
@@ -266,7 +261,7 @@
     border: 1px solid var(--line);
     opacity: 0; transition: opacity .6s ease 1s;
   }
-  #display.on ~ .controls, .controls.on { opacity: 1; }
+  .controls.on { opacity: 1; }
   .controls button {
     padding: 10px 22px;
     font-size: 12px; font-weight: 500; letter-spacing: .04em;
@@ -283,7 +278,7 @@
     font-family: var(--mono); letter-spacing: .06em;
   }
 
-  /* ── standby overlay ────────────────────── */
+  /* ── standby ────────────────────────────── */
   #standby {
     position: absolute; inset: 0;
     display: grid; place-items: center;
@@ -294,10 +289,7 @@
     z-index: 10;
   }
   #standby.on { opacity: 1; visibility: visible; }
-  .standby-inner {
-    text-align: center;
-    font-family: var(--mono);
-  }
+  .standby-inner { text-align: center; font-family: var(--mono); }
   .standby-line {
     width: 200px; height: 1px;
     background: var(--line);
@@ -329,9 +321,6 @@
 </head>
 <body>
 
-<!-- ════════════════════════════════════════════
-     STARTUP
-     ════════════════════════════════════════════ -->
 <div id="startup">
   <div></div>
   <div class="startup-mid">
@@ -368,9 +357,6 @@
   <div></div>
 </div>
 
-<!-- ════════════════════════════════════════════
-     APP
-     ════════════════════════════════════════════ -->
 <div id="app">
   <div id="stage">
     <canvas id="mesh"></canvas>
@@ -382,7 +368,7 @@
           <div class="seg-digit" data-d="1"></div>
           <div class="seg-digit" data-d="2"></div>
         </div>
-        <div class="seg-unit">bpm<small id="seg-pm" class="seg-pm low">±--</small></div>
+        <div class="seg-unit">bpm<span id="seg-pm" class="seg-pm low">±--</span></div>
       </div>
 
       <div class="ecg">
@@ -404,7 +390,7 @@
         </div>
         <div class="status-cell">
           <div class="lbl">Signal</div>
-          <div class="val" id="q-val" style="font-size:12px"><div id="qbar" style="height:2px;background:var(--accent);width:0;transition:width .4s"></div></div>
+          <div class="val" style="font-size:12px"><div id="qbar" style="height:2px;background:var(--accent);width:0;transition:width .4s"></div></div>
         </div>
         <div class="status-cell" style="grid-column:1/-1">
           <div class="lbl">Warnings</div>
@@ -696,9 +682,14 @@ function setProgress(p) {
   ecgLive.style.strokeDashoffset = dash;
   if (p <= 0) { ecgHead.setAttribute('opacity', '0'); return; }
   ecgHead.setAttribute('opacity', '1');
-  const total = ecgLive.getTotalLength();
-  const pt = ecgLive.getPointAtLength(total * Math.min(1, p));
-  ecgHead.setAttribute('cx', pt.x); ecgHead.setAttribute('cy', pt.y);
+  try {
+    const total = ecgLive.getTotalLength();
+    if (!total || total <= 0) return;
+    const pt = ecgLive.getPointAtLength(total * Math.min(1, p));
+    if (pt) { ecgHead.setAttribute('cx', pt.x); ecgHead.setAttribute('cy', pt.y); }
+  } catch (e) {
+    // SVG not laid out yet — skip the head dot, progress stroke still moves
+  }
 }
 function setAction(text, value, cls) {
   actionText.textContent = text;
@@ -729,6 +720,18 @@ function fail(k, value, fixes) {
 }
 
 async function runBoot() {
+  try {
+    await runBootInner();
+  } catch (e) {
+    console.error('boot failed', e);
+    fail('Startup error', String((e && e.message) || e).slice(0, 40), [
+      'Something went wrong during startup.',
+      'Reload the page and try again.',
+    ]);
+  }
+}
+
+async function runBootInner() {
   bootState.step = 0; bootState.done = false; bootState.ratings = {};
   ecgStage.classList.remove('bad', 'ok');
   startupGrade.classList.remove('on');
@@ -936,16 +939,10 @@ const engine = new Engine();
 
 const meshCanvas = $('mesh'), meshCtx = meshCanvas.getContext('2d');
 const meshState = {
-  revealed: false, // mesh is shown at centre first
-  dots: [],
-  cols: 0, rows: 0,
-  W: 0, H: 0,
-  t: 0,
-  pulsePhase: 0,       // 0..1 as each heartbeat sweeps up
-  pulseAmp: 0,         // current pulse amplitude
-  moveAmp: 0,          // movement swell
-  lightPhase: 0,       // radial ripple timer
-  lightAmp: 0,
+  dots: [], cols: 0, rows: 0, W: 0, H: 0, t: 0,
+  pulsePhase: 0, pulseAmp: 0,
+  moveAmp: 0,
+  lightPhase: 0, lightAmp: 0,
   baseR: 1.6,
 };
 
@@ -958,7 +955,6 @@ let clk = null, beatsT = [], tlPulse = null, tlMx = 1, flashAt = -1e9, wasOk = f
 const beat = { on: false, at: 0, per: 800 }, rows = [], rawRows = [];
 const renderT = nowMs => clk.ts + (nowMs - clk.wall) / 1000;
 
-/* build the mesh: hexagonal-ish grid of dots clipped to a face-shaped oval */
 function buildMesh() {
   const c = meshCanvas, dpr = Math.min(2, window.devicePixelRatio || 1);
   meshState.W = c.clientWidth; meshState.H = c.clientHeight;
@@ -971,18 +967,15 @@ function buildMesh() {
   const cols = Math.floor(W / spacing), rows = Math.floor(H / spacing);
   meshState.cols = cols; meshState.rows = rows;
   meshState.dots = [];
-  // face oval, centred on the left half so the display sits on the right
   const cx = W * 0.32, cy = H * 0.5;
   const rx = Math.min(W * 0.22, 260), ry = Math.min(H * 0.42, 340);
   for (let r = 0; r < rows; r++) {
     for (let col = 0; col < cols; col++) {
-      // offset every other row for a hex grid
       const px = col * spacing + (r % 2 ? spacing * 0.5 : 0);
       const py = r * spacing;
       const dx = (px - cx) / rx, dy = (py - cy) / ry;
       const d2 = dx * dx + dy * dy;
       if (d2 > 1) continue;
-      // depth field: dots closer to face centre are "closer", outer are "farther"
       const depth = 1 - Math.sqrt(d2);
       meshState.dots.push({
         x: px, y: py,
@@ -994,13 +987,12 @@ function buildMesh() {
     }
   }
 }
-addEventListener('resize', () => { buildMesh(); layoutDisplay(); });
+addEventListener('resize', () => { buildMesh(); });
 
-/* animate the mesh */
 function meshLoop(nowMs) {
   requestAnimationFrame(meshLoop);
   if (!$('app').classList.contains('on')) return;
-  const dt = Math.min(0.05, (nowMs - meshState.t || 16) / 1000);
+  const dt = Math.min(0.05, (nowMs - (meshState.t || nowMs)) / 1000);
   meshState.t = nowMs;
   drawMesh(dt);
 }
@@ -1010,7 +1002,6 @@ function drawMesh(dt) {
   const c = meshCtx, W = meshState.W, H = meshState.H;
   c.clearRect(0, 0, W, H);
 
-  // background wash — a faint vertical gradient for depth
   const bg = c.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, 'rgba(229,72,77,0.02)');
   bg.addColorStop(0.5, 'rgba(229,72,77,0.05)');
@@ -1018,41 +1009,33 @@ function drawMesh(dt) {
   c.fillStyle = bg;
   c.fillRect(W * 0.05, 0, W * 0.55, H);
 
-  // heartbeat pulse: expands upward from the heart position
   meshState.pulsePhase += dt / (beat.per / 1000);
   if (meshState.pulsePhase > 1) meshState.pulsePhase = 0;
-  const pulseY = 0.78;   // heart is roughly 78% down the face
+  const pulseY = 0.78;
   const pulseT = meshState.pulsePhase;
 
-  // decay movement swell and light ripple
   meshState.moveAmp *= Math.pow(0.4, dt);
   meshState.lightAmp *= Math.pow(0.5, dt);
   if (meshState.lightAmp < 0.01) meshState.lightAmp = 0;
 
   for (const d of meshState.dots) {
-    // base radius from depth
     let r = meshState.baseR * (0.6 + d.depth * 0.9);
     let a = d.baseAlpha;
-
-    // breathing
     r *= 1 + 0.06 * Math.sin(meshState.t * 0.001 + d.seed);
 
-    // heartbeat wave: a bright band rising from bottom to top
     if (curOk && meshState.pulsePhase > 0) {
-      const dy = d.ny - (pulseY - 0.85);   // 0 at heart, 1 at top of face
+      const dy = d.ny - (pulseY - 0.85);
       const phase = pulseT;
       const wave = Math.exp(-Math.pow((dy - (1 - phase)) * 6, 2));
       r += wave * 2.2;
       a += wave * 0.5;
     }
 
-    // movement: dots swell so they almost touch
     if (meshState.moveAmp > 0.01) {
       r += meshState.moveAmp * 2.4 * (0.7 + d.depth * 0.6);
       a += meshState.moveAmp * 0.3;
     }
 
-    // lighting ripple: radial wave from centre
     if (meshState.lightAmp > 0.01) {
       const dist = Math.hypot(d.nx, d.ny);
       const phase = (meshState.lightPhase - dist * 1.4) % 1;
@@ -1063,7 +1046,6 @@ function drawMesh(dt) {
       }
     }
 
-    // colour: base is dim red, brightens with pulse/light
     const bright = Math.min(1, a);
     const rc = Math.round(120 + 135 * bright);
     const gc = Math.round(30 + 42 * bright);
@@ -1075,7 +1057,6 @@ function drawMesh(dt) {
   }
 }
 
-/* reveal: show centred for 3s, then slide right and reveal display */
 function revealMesh() {
   buildMesh();
   const mesh = $('mesh');
@@ -1084,16 +1065,10 @@ function revealMesh() {
   setTimeout(() => {
     mesh.classList.remove('center');
     mesh.classList.add('right');
-    layoutDisplay();
     $('display').classList.add('on');
     $('controls').classList.add('on');
   }, 3000);
 }
-function layoutDisplay() {
-  // display is positioned by CSS; nothing to recompute, but ensure it exists
-}
-
-function setStatus(text, live) { /* unused now */ }
 
 function startApp(stream, det) {
   detector = det;
@@ -1310,19 +1285,13 @@ function planFromBeats(bpm) {
 }
 
 /* ── 7-segment display ─────────────────── */
-// segment map: 0=top, 1=upper-right, 2=lower-right, 3=bottom, 4=lower-left, 5=upper-left, 6=middle
 const SEG_MAP = {
   0: [0,1,2,3,4,5], 1: [1,2], 2: [0,1,6,4,3], 3: [0,1,2,3,6], 4: [5,6,1,2],
   5: [0,5,6,2,3], 6: [0,5,4,3,2,6], 7: [0,1,2], 8: [0,1,2,3,4,5,6], 9: [0,1,2,3,5,6],
 };
 function segPath(id) {
-  // vertical segments are 8px wide × 36px tall with a gap between top and bottom halves
-  // horizontal segments are 36px wide × 8px tall
-  const W = 52, H = 96, t = 9, g = 3;
-  const v = (x, y) => `M${x},${y} l${t},${-t/1.5} h${8 - t/2} l${t},${t/1.5} v${36} l${-t},${t/1.5} h${-(8-t/2)} l${-t},${-t/1.5} z`;
-  // simplified: just rectangles, cleaner at small sizes
+  const W = 52, H = 96, t = 9, g = 3, pad = 6;
   const r = (x, y, w, h) => `M${x},${y} h${w} v${h} h${-w} z`;
-  const pad = 6;
   switch (id) {
     case 0: return r(pad+t, pad, 36-t, 8);
     case 1: return r(W-pad-8, pad+t, 8, 36-t);
@@ -1346,13 +1315,11 @@ function buildSegDigits() {
       p1.setAttribute('d', segPath(i)); p1.setAttribute('fill', '#1a0608');
       ghost.appendChild(p1);
       const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p2.setAttribute('d', segPath(i)); p2.setAttribute('fill', 'var(--accent)');
+      p2.setAttribute('d', segPath(i)); p2.setAttribute('fill', 'transparent');
       p2.dataset.seg = i;
       live.appendChild(p2);
     }
     d.innerHTML = ''; d.appendChild(ghost); d.appendChild(live);
-    d.style.position = 'relative';
-    live.style.position = 'absolute'; live.style.inset = '0';
   });
 }
 function updateSegDisplay(num) {
@@ -1374,6 +1341,7 @@ function updateSegDisplay(num) {
   }
 }
 buildSegDigits();
+updateSegDisplay(null);
 
 /* ── ECG trace ──────────────────────── */
 const ecgSvg = $('ecg-svg'), ecgTrace = $('ecg-trace'), ecgBlip = $('ecg-blip');
@@ -1381,10 +1349,9 @@ const ECG_W = 600, ECG_H = 160, ECG_POINTS = 240;
 const ecgBuffer = new Float32Array(ECG_POINTS);
 let ecgHead = 0;
 
-// build grid
 (function buildGrid() {
   const g = $('ecg-grid');
-  const big = 40, small = 8;
+  const small = 8;
   for (let x = 0; x <= ECG_W; x += small) {
     const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     l.setAttribute('x1', x); l.setAttribute('y1', 0);
@@ -1399,24 +1366,16 @@ let ecgHead = 0;
   }
 })();
 
-function ecgTick(dt, nowMs) {
-  // build a synthetic ECG waveform driven by the actual pulse data when available,
-  // otherwise a quiet idle baseline
-  const phase = beat.on ? ((nowMs - beat.at + beat.per * 1000) % beat.per) / beat.per : -1;
-  // generate the next sample by advancing the head one slot
+function ecgTick(nowMs) {
   ecgHead = (ecgHead + 1) % ECG_POINTS;
-
   let sample = 0;
   if (curOk && tlPulse) {
-    // map recent pulse samples onto the display, newest at the head
     const idx = Math.floor((ecgHead / ECG_POINTS) * (tlPulse.pulse.length - 1));
     sample = tlPulse.pulse[idx] / tlMx;
   }
-  // overlay a synthetic QRS complex at each beat when live
   if (beat.on && curOk) {
-    const dist = (nowMs - beat.at) / beat.per;   // 0..1
+    const dist = (nowMs - beat.at) / beat.per;
     if (dist >= 0 && dist < 0.12) {
-      // P wave
       sample += Math.sin(dist * 6.28 * 8) * 0.08;
     } else if (dist >= 0.12 && dist < 0.32) {
       const k = (dist - 0.12) / 0.20;
@@ -1430,7 +1389,6 @@ function ecgTick(dt, nowMs) {
   }
   ecgBuffer[ecgHead] = sample;
 
-  // draw the trace
   let d = '';
   for (let i = 0; i < ECG_POINTS; i++) {
     const idx = (ecgHead + 1 + i) % ECG_POINTS;
@@ -1441,7 +1399,6 @@ function ecgTick(dt, nowMs) {
   }
   ecgTrace.setAttribute('d', d);
 
-  // blip at head
   const headX = ((ECG_POINTS - 1) / ECG_POINTS) * ECG_W;
   const headY = ECG_H * 0.5 - ecgBuffer[ecgHead] * ECG_H * 0.38;
   ecgBlip.setAttribute('cx', headX);
@@ -1463,18 +1420,19 @@ function setWarns(w) {
   if (added && performance.now() - warnAt > 6000) { warnAt = performance.now(); Snd.warn(); }
 }
 
+let loopLast = 0;
 function loop(nowMs) {
   requestAnimationFrame(loop);
   if (!$('app').classList.contains('on')) return;
-  if (!running) return;
-  const dt = Math.min(0.05, (nowMs - (loop._t || nowMs)) / 1000); loop._t = nowMs;
+  if (!running) { loopLast = nowMs; return; }
+  const dt = Math.min(0.05, (nowMs - (loopLast || nowMs)) / 1000); loopLast = nowMs;
   if (beat.on && nowMs >= beat.at) {
     flashAt = nowMs; Snd.beat();
     meshState.pulsePhase = 0;
     beat.at += beat.per; if (nowMs - beat.at > beat.per * 2) beat.at = nowMs + beat.per;
   }
   if (meshState.lightAmp > 0) meshState.lightPhase += dt * 1.6;
-  ecgTick(dt, nowMs);
+  ecgTick(nowMs);
 }
 requestAnimationFrame(loop);
 
